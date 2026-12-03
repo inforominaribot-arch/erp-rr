@@ -4,6 +4,8 @@
 
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
+import { buscarPresupuestosPorTela } from "./buscar-por-tela"
+import { DECLARACIONES_EXTRA, EJECUTORES_EXTRA } from "./herramientas-extra"
 
 const LIMITE = 15
 const num = (d: unknown) => (d === null || d === undefined ? null : Number(d))
@@ -81,6 +83,17 @@ export const DECLARACIONES = [
       required: ["texto"],
     },
   },
+  {
+    name: "presupuestos_por_tela",
+    description:
+      "Presupuestos que llevan una tela (ej: 'Borgo Lino', 'lino', 'voile'). Busca en las telas de cada cortina (medición y calculadora) y tolera errores de tipeo. Pasá la frase tal como la dijo la persona. Devuelve las telas encontradas con su nombre real y cada presupuesto con sus cortinas.",
+    parameters: {
+      type: "OBJECT",
+      properties: { tela: { type: "STRING", description: "Nombre o parte del nombre de la tela" } },
+      required: ["tela"],
+    },
+  },
+  ...DECLARACIONES_EXTRA,
 ]
 
 type Args = Record<string, unknown>
@@ -309,6 +322,8 @@ const EJECUTORES: Record<string, (a: Args) => Promise<unknown>> = {
   buscar_comandas: buscarComandas,
   agenda,
   buscar_precio_lista: buscarPrecioLista,
+  presupuestos_por_tela: (a) => buscarPresupuestosPorTela(texto(a, "tela")),
+  ...EJECUTORES_EXTRA,
 }
 
 export async function ejecutarHerramienta(nombre: string, args: Args): Promise<unknown> {

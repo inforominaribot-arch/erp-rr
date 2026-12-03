@@ -15,6 +15,10 @@ export interface MensajeAsistente {
 }
 
 const MODELOS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
+/** Un modelo saturado (503/429) o que tardó demasiado se saltea por un rato, para no esperarlo en cada pregunta */
+const PAUSA_MODELO_MS = 10 * 60_000
+const ESPERA_MAX_MS = 25_000
+const modelosEnPausa = new Map<string, number>()
 const MAX_VUELTAS_HERRAMIENTAS = 6
 const MAX_MENSAJES = 20
 const MAX_LARGO_MENSAJE = 2000
@@ -34,16 +38,24 @@ const ROLES_PERMITIDOS = ["ADMIN_GENERAL", "ADMINISTRACION"]
 
 async function llamarGemini(apiKey: string, cuerpo: unknown): Promise<ContenidoGemini> {
   let ultimoError = ""
-  for (const modelo of MODELOS) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-      {
+  const ahora = Date.now()
+  const disponibles = MODELOS.filter((m) => (modelosEnPausa.get(m) ?? 0) < ahora)
+  for (const modelo of disponibles.length > 0 ? disponibles : MODELOS) {
+    let res: Response
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(cuerpo),
-      }
-    )
+        signal: AbortSignal.timeout(ESPERA_MAX_MS),
+      })
+    } catch {
+      modelosEnPausa.set(modelo, Date.now() + PAUSA_MODELO_MS)
+      ultimoError = `${modelo}: tardó demasiado`
+      continue
+    }
     if (!res.ok) {
+      if (res.status === 503 || res.status === 429) modelosEnPausa.set(modelo, Date.now() + PAUSA_MODELO_MS)
       ultimoError = `${modelo}: ${res.status} ${(await res.text()).slice(0, 300)}`
       continue
     }
