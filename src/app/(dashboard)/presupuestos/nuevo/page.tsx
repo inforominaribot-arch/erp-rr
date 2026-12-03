@@ -7,6 +7,7 @@ import {
   obtenerTablaMedidaMG,
   obtenerPreciosInsumosPT,
   obtenerTelasTradicional,
+  obtenerCotizacionHD,
 } from "@/modules/presupuestos/queries"
 
 export const dynamic = "force-dynamic"
@@ -17,7 +18,7 @@ export default async function NuevoPresupuestoPage({
   searchParams?: Promise<{ clienteId?: string; medicionId?: string }>
 }) {
   const params = await searchParams
-  const [clientes, listaRS, tablaMG, preciosPT, telasTradicional, medicion] = await Promise.all([
+  const [clientes, listaRS, tablaMG, preciosPT, telasTradicional, medicion, cotizacionHD] = await Promise.all([
     obtenerClientesParaPresupuesto(),
     obtenerListaCalculoRS(),
     obtenerTablaMedidaMG(),
@@ -29,6 +30,7 @@ export default async function NuevoPresupuestoPage({
           .findUnique({ where: { id: params.medicionId }, select: { clienteId: true } })
           .catch(() => null)
       : Promise.resolve(null),
+    obtenerCotizacionHD(),
   ])
 
   return (
@@ -45,6 +47,7 @@ export default async function NuevoPresupuestoPage({
         listaRS={listaRS}
         tablaMG={tablaMG}
         preciosPT={preciosPT}
+        cotizacionHD={cotizacionHD}
         telasTradicional={telasTradicional}
       />
     </div>

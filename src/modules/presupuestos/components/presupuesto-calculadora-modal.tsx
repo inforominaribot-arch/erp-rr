@@ -16,6 +16,7 @@ import {
   VALORES_DEFECTO_PRECIOS,
 } from "../lib/calculadora-precios"
 import { formatearPrecio } from "@/lib/utils"
+import { guardarCotizacionHD } from "../actions"
 import { CalculoListaRS } from "./calculo-lista-rs"
 import { CalculoToldoPT } from "./calculo-toldo-pt"
 import { CalculoTradicional } from "./calculo-tradicional"
@@ -69,6 +70,9 @@ interface PresupuestoCalculadoraModalProps {
   /** Capa de la fila (Gasa / B.O.) y especificación de la medición, para armar la tradicional por defecto */
   capaFila?: "GAZA" | "BO" | null
   caracteristicasFila?: ICaracteristicasItem | null
+  /** Cotización del dólar HD: la última que se cargó (al aplicar con otra, se guarda) */
+  cotizacionHD?: number
+  onCotizacionHDCambiada?: (valor: number) => void
 }
 
 export function PresupuestoCalculadoraModal({
@@ -87,6 +91,8 @@ export function PresupuestoCalculadoraModal({
   telasTradicional = [],
   capaFila = null,
   caracteristicasFila = null,
+  cotizacionHD = VALORES_DEFECTO_PRECIOS.cotizacionUsdHD,
+  onCotizacionHDCambiada,
 }: PresupuestoCalculadoraModalProps) {
   const esTrad = calculoInicial?.metodo === "TRADICIONAL"
   const esMG = calculoInicial?.metodo === "MG_MOSQUITERO" || calculoInicial?.metodo === "MG_NOCHE_TOTAL"
@@ -199,9 +205,7 @@ export function PresupuestoCalculadoraModal({
 
   // 4. Estado Hunter Douglas
   const [hdPrecioUSD, setHdPrecioUSD] = useState(300)
-  const [hdCotizacionUSD, setHdCotizacionUSD] = useState(
-    VALORES_DEFECTO_PRECIOS.cotizacionUsdHD
-  )
+  const [hdCotizacionUSD, setHdCotizacionUSD] = useState(cotizacionHD)
   const [hdPrecioInstalacion, setHdPrecioInstalacion] = useState(
     VALORES_DEFECTO_PRECIOS.precioInstalacionHD
   )
@@ -695,6 +699,11 @@ export function PresupuestoCalculadoraModal({
               }
               onClick={() => {
                 onAplicarPrecio(precioCalculadoUnitario, calculoParaAplicar())
+                // La cotización HD que se usó queda para los próximos presupuestos
+                if (tipo === "HUNTER_DOUGLAS" && hdCotizacionUSD > 0 && hdCotizacionUSD !== cotizacionHD) {
+                  onCotizacionHDCambiada?.(hdCotizacionUSD)
+                  void guardarCotizacionHD(hdCotizacionUSD)
+                }
                 onCerrar()
               }}
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 min-h-[44px] text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition disabled:opacity-50"

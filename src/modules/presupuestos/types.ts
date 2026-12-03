@@ -113,7 +113,6 @@ export const TIPOS_FILA = ["CORTINA", "CONTROL", "CARGADOR", "LIBRE"] as const
 /** Largo máximo del texto de un ítem libre (las demás filas: 250) */
 export const MAX_DESCRIPCION_LIBRE = 2000
 export type TipoFila = (typeof TIPOS_FILA)[number]
-export const MAX_OPCIONES_POR_CORTINA = 3
 export const CONDICIONES_PAGO_DEFAULT =
   "50% de seña y 50% contra entrega e instalación de la mercadería."
 export const PLAZO_ENTREGA_DEFAULT = "30 días a partir de la aprobación."

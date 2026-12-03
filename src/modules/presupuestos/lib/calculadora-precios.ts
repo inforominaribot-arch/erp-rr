@@ -25,7 +25,7 @@ export const VALORES_DEFECTO_PRECIOS = {
   precioInstalacionRS: 40000,
 
   // Hunter Douglas (HD)
-  cotizacionUsdHD: 1500,
+  cotizacionUsdHD: 1600, // se usa si no hay una guardada (la última que se cargó)
   factorIvaHD: 1.21,
   factorGananciaHD: 1.5, // 50% de ganancia
   precioInstalacionHD: 40000,

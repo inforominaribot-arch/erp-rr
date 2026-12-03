@@ -4,10 +4,11 @@
 // (precio a mano de la maderera). Precio = insumos × 1,5 + instalación + confección (a mano).
 //
 // Con X = divisiones del ancho + 1:
-//  - Tela: paños = ⌈(ancho + 0,15) ÷ ancho de la tela⌉; metros = paños × (largo + 0,20)
+//  - Tela: los paños que hagan falta para cubrir el ancho con 3 cm de dobladillo por lado y 2 cm de solape
+//    en cada unión: paños = ⌈(ancho + 0,06 − 0,02) ÷ (ancho de la tela − 0,02)⌉; metros = paños × (largo + 0,20)
 //  - Pitón cerrado del 10: 2 × X + 3 (los "pitones abiertos" van con el cerrado) · Tensor M8: X · Ojal zincado 25: X
 //  - Soga nylon con alma 6 mm: ⌈2 × largo + 1,5 × alto desde el piso⌉ m · Roldana simple y doble n° 4: 1 c/u
-//  - Puente de media: 1 · Madera listón 3 × 1,5: se compran "ancho" metros (precio total a mano) · Ata soga reforzado: 1 · Alambre: (largo + 0,20) × X m
+//  - Puente de media: 1 · Madera listón 3 × 1,5: se compran "ancho" metros (precio total a mano) · Ata soga Neoluz: 1 · Alambre: (largo + 0,20) × X m
 //  - Cubre toldo: cubre techo aluminio ⌈ancho + 0,10⌉ ml (al metro entero de arriba) + ménsulas (cantidad de la medición)
 
 import type { IToldoConfig } from "@/modules/mediciones/lib/toldos"
@@ -33,7 +34,7 @@ const INSUMOS = {
   soga: "SOGA NYLON CON ALMA 6 mm",
   roldanaSimple: "ROLDANA SIMPLE Nº 4",
   roldanaDoble: "ROLDANA DOBLE Nº 4",
-  ataSoga: "ATA SOGA REFORZADO",
+  ataSoga: "ATA SOGA NEOLUZ",
   cubreTecho: "CUBRE TECHO ALUMINIO PARA TOLDOS X ML",
 }
 
@@ -45,7 +46,7 @@ interface TelaPlanilla {
 /** Telas por metro de la planilla según la tela de la medición */
 const TELAS_ACRILICA: Record<string, TelaPlanilla> = {
   "x1,20": { ancho: 1.2, insumo: "telas ACRILICA SAULEDA X 1,20" },
-  "x1,53": { ancho: 1.5, insumo: "telas ACRILICA SAULEDA X 1,50" },
+  "x1,53": { ancho: 1.53, insumo: "telas ACRILICA SAULEDA X 1,50" },
   x2: { ancho: 2, insumo: "telas ACRILICA SAULEDA X 2,00" },
 }
 const TELAS_VINILICA: Record<string, TelaPlanilla> = {
@@ -100,6 +101,22 @@ export function telasPosibles(toldo: Partial<IToldoConfig> | null | undefined): 
   return t ? [t] : []
 }
 
+/** Dobladillo de cada costado de la tela del pérgola (m) */
+export const DOBLADILLO_PERGOLA = 0.03
+/** Ancho que se pierde en cada unión de dos paños (se solapan) (m) */
+export const SOLAPE_UNION_PERGOLA = 0.02
+
+/**
+ * Paños del pérgola: los mínimos que cubren el ancho más 3 cm de dobladillo por lado,
+ * contando que en cada unión se pierden 2 cm. Con n paños el ancho útil es
+ * n × tela − 2 × 0,03 − (n − 1) × 0,02.
+ */
+export function panosPergola(ancho: number, anchoTela: number): number {
+  if (!(ancho > 0) || !(anchoTela > SOLAPE_UNION_PERGOLA)) return 1
+  const n = (ancho + 2 * DOBLADILLO_PERGOLA - SOLAPE_UNION_PERGOLA) / (anchoTela - SOLAPE_UNION_PERGOLA)
+  return Math.max(1, Math.ceil(n - 1e-9))
+}
+
 /** Metros de cubre techo a cobrar: ancho + 0,10 redondeado al metro entero de arriba (3,40 → 3,50 → 4 m). */
 export const metrosCubreTecho = (ancho: number) => Math.ceil(ancho + 0.1 - 1e-9)
 
@@ -118,7 +135,7 @@ export interface EntradaPergola {
 function telaParaCalculo(entrada: EntradaPergola, opciones: OpcionesCalculo, precios: IPrecioInsumoPT[]) {
   const posibles = telasPosibles(entrada.toldo)
   const calcular = (t: TelaPlanilla) => {
-    const panos = Math.ceil((entrada.ancho + 0.15) / t.ancho - 1e-9)
+    const panos = panosPergola(entrada.ancho, t.ancho)
     const metros = r2(panos * (entrada.largo + 0.2))
     const item = buscarInsumoPT(precios, t.insumo)
     return { ...t, panos, metros, item, importe: item ? metros * item.precio : Infinity }
@@ -181,7 +198,7 @@ export function calcularToldoPergola(
       elegida.metros,
       "m",
       elegida.item?.precio ?? 0,
-      `${elegida.panos} paño(s) de ${fmtM(elegida.ancho)} m × (largo ${fmtM(largo)} + 0,20)`
+      `${elegida.panos} paño(s) de ${fmtM(elegida.ancho)} m (dobladillo 3 cm por lado, 2 cm por unión) × (largo ${fmtM(largo)} + 0,20)`
     )
   }
 
@@ -197,7 +214,7 @@ export function calcularToldoPergola(
   const madera = opciones.precioMadera ?? 0
   insumos += madera
   desglose.push({ concepto: "Madera listón 3 × 1,5", detalle: `comprar ${fmtM(ancho)} m · precio total de la maderera`, importe: madera })
-  dePlanilla("Ata soga reforzado", INSUMOS.ataSoga, 1, "u")
+  dePlanilla("Ata soga Neoluz", INSUMOS.ataSoga, 1, "u")
   const metrosAlambre = r2((largo + 0.2) * X)
   agregar("Alambre", metrosAlambre, "m", opciones.precioAlambre ?? PRECIO_ALAMBRE_METRO, `(${fmtM(largo)} + 0,20) × ${X}`)
 

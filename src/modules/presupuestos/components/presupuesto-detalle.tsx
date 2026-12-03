@@ -516,9 +516,6 @@ export function PresupuestoDetalle({
                   <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                     {grupo.items.every((it) => it.tipoFila === "LIBRE") ? grupo.ambiente : `Ambiente: ${grupo.ambiente}`}
                   </span>
-                  <span className="text-xs font-bold text-indigo-900 font-mono">
-                    {grupo.items.every((it) => it.tipoFila === "LIBRE") ? "Subtotal" : "Subtotal Ambiente"}: {formatearPrecio(grupo.subtotalAmbiente)}
-                  </span>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -640,6 +637,11 @@ export function PresupuestoDetalle({
                       ))}
                     </tbody>
                   </table>
+                </div>
+                <div className="flex justify-end border-t border-slate-200 bg-slate-50/80 px-5 py-2.5">
+                  <span className="text-xs font-bold text-indigo-900 font-mono">
+                    {grupo.items.every((it) => it.tipoFila === "LIBRE") ? "Subtotal" : "Subtotal Ambiente"}: {formatearPrecio(grupo.subtotalAmbiente)}
+                  </span>
                 </div>
               </div>
             ))}

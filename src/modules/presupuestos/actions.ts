@@ -20,7 +20,7 @@ import {
 import { agruparCortinas, esPrincipal, subtotalPrincipales } from "./lib/alternativas"
 import { unirFilasPorAbertura } from "./lib/filas-por-abertura"
 import { recalcularPresupuestosConLista, type ResultadoRecalculo } from "./lib/recalcular-con-lista"
-import { obtenerConteoMedicionesPendientes } from "./queries"
+import { CLAVE_COTIZACION_HD, obtenerConteoMedicionesPendientes } from "./queries"
 
 // ─── Helper: normalizar ítems (incluye alternativas) antes de guardar ─────────
 
@@ -653,5 +653,25 @@ export async function recalcularPresupuestosConListaAction(): Promise<ActionResp
   } catch (error) {
     console.error("Error al recalcular presupuestos con la lista:", error)
     return { success: false, error: "No se pudieron recalcular los presupuestos." }
+  }
+}
+
+/** Guarda la cotización del dólar de Hunter Douglas para los próximos presupuestos. */
+export async function guardarCotizacionHD(valor: number): Promise<ActionResponse<null>> {
+  try {
+    const auth = await tienePermisoModuloPresupuestos(true)
+    if (!auth.permitido) return { success: false, error: auth.error || "No autorizado" }
+    if (!Number.isFinite(valor) || valor <= 0 || valor > 1_000_000) {
+      return { success: false, error: "Cotización inválida" }
+    }
+    await prisma.configuracion.upsert({
+      where: { clave: CLAVE_COTIZACION_HD },
+      create: { clave: CLAVE_COTIZACION_HD, valor: String(valor) },
+      update: { valor: String(valor) },
+    })
+    return { success: true, data: null }
+  } catch (error) {
+    console.error("Error al guardar la cotización HD:", error)
+    return { success: false, error: "No se pudo guardar la cotización del dólar HD" }
   }
 }

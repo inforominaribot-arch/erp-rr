@@ -301,15 +301,6 @@ export function PresupuestoImprimible({
                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-900">
                   {grupo.items.every((it) => it.tipoFila === "LIBRE") ? grupo.ambiente : `Ambiente: ${grupo.ambiente}`}
                 </span>
-                {!(grupo.items.some((it) => !esPrincipal(it)) && !estaAceptado) && (
-                  <span className="text-xs font-semibold text-indigo-700">
-                    {grupo.items.some((it) => !esPrincipal(it))
-                      ? `Subtotal (opciones elegidas): ${formatearPrecio(
-                          grupo.items.filter((it) => aprobados.includes(it)).reduce((acc, it) => acc + it.subtotal, 0)
-                        )}`
-                      : `Subtotal: ${formatearPrecio(grupo.subtotalAmbiente)}`}
-                  </span>
-                )}
               </div>
 
               <div className="overflow-x-auto">
@@ -364,6 +355,17 @@ export function PresupuestoImprimible({
                   </tbody>
                 </table>
               </div>
+              {!(grupo.items.some((it) => !esPrincipal(it)) && !estaAceptado) && (
+                <div className="flex justify-end border-t border-indigo-100 bg-indigo-50/50 px-3 py-1 rounded-b-lg">
+                  <span className="text-xs font-semibold text-indigo-700">
+                    {grupo.items.some((it) => !esPrincipal(it))
+                      ? `Subtotal (opciones elegidas): ${formatearPrecio(
+                          grupo.items.filter((it) => aprobados.includes(it)).reduce((acc, it) => acc + it.subtotal, 0)
+                        )}`
+                      : `Subtotal: ${formatearPrecio(grupo.subtotalAmbiente)}`}
+                  </span>
+                </div>
+              )}
             </div>
           ))}
         </div>

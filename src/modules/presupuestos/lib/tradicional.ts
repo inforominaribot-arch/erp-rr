@@ -7,8 +7,8 @@
 // Si la misma tela está en dos tiendas, se presupuesta con la más cara y se avisa (solo interno)
 // dónde está más barata, para pedirla ahí.
 //
-// Estándar (alto ≤ 2,85 m), por capa: riel/barral + confección (por metro de ancho) + tela (ancho × frunce)
-// + instalación; Paño invertido (alto > 2,85 m): paños = ⌈ancho × 2 / ancho del rollo⌉,
+// Estándar (alto ≤ 2,85 m), por capa: riel/barral + confección (por metro de ancho) + tela ((ancho + 0,10) × frunce)
+// + instalación; Paño invertido (alto > 2,85 m): paños = ⌈(ancho + 0,10) × 2 / ancho del rollo⌉,
 // metros = paños × (alto + 0,20).
 // Con barral se suman: argollas, 2 terminales por barral (el más caro de la línea) y los soportes
 // (Kent / Grampa, simple / doble, según la medición), todo a precio de lista × 1,5.
@@ -242,14 +242,27 @@ export function capasConTela(cfg: ConfigTradicional): { capa: "Gasa" | "Blackout
   return res
 }
 
-/** Metros de tela de una capa (para el pedido): estándar ancho × frunce; invertido paños × (alto + 0,20). */
+/** Centímetros que el taller suma al ancho de cada capa para la confección (los mismos de la comanda). */
+export const EXTRA_CONFECCION_TELA = 0.1
+
+/** Ancho con el que se confecciona la capa: ancho + 10 cm. */
+export const anchoConfeccionTela = (ancho: number) => (ancho > 0 ? Math.round((ancho + EXTRA_CONFECCION_TELA) * 1000) / 1000 : 0)
+
+/** Paños del paño invertido: ⌈ancho de confección × 2 / ancho del rollo⌉. */
+export function panosInvertido(cfg: ConfigTradicional, capa: CapaTela, ancho: number): number {
+  const rollo = capa.ancho || cfg.anchoRollo
+  return Math.ceil((anchoConfeccionTela(ancho) * 2) / rollo - 1e-9) || 1
+}
+
+/**
+ * Metros de tela de una capa (costo y pedido), con los 10 cm de confección:
+ * estándar (ancho + 0,10) × frunce; invertido paños × (alto + 0,20).
+ */
 export function metrosDeTela(cfg: ConfigTradicional, capa: CapaTela, ancho: number, alto: number): number {
   if (cfg.modo === "INVERTIDO") {
-    const rollo = capa.ancho || cfg.anchoRollo
-    const panos = Math.ceil((ancho * 2) / rollo) || 1
-    return Math.round(panos * (alto + 0.2) * 100) / 100
+    return Math.round(panosInvertido(cfg, capa, ancho) * (alto + 0.2) * 100) / 100
   }
-  return Math.round(ancho * capa.frunce * 100) / 100
+  return Math.round(anchoConfeccionTela(ancho) * capa.frunce * 100) / 100
 }
 
 export function calcularTradicional(ancho: number, alto: number, cfg: ConfigTradicional): ResultadoTradicional {
@@ -272,8 +285,8 @@ export function calcularTradicional(ancho: number, alto: number, cfg: ConfigTrad
     }
     const detalle =
       cfg.modo === "INVERTIDO"
-        ? `${nombre}: ${Math.ceil((a * 2) / (tela.ancho || cfg.anchoRollo)) || 1} paños × (${fmtM(h)} + 0,20) = ${fmtM(metros)} m × ${fmt$(tela.precio)}`
-        : `${nombre}: ${fmtM(a)} m × ${fmtM(tela.frunce)} = ${fmtM(metros)} m × ${fmt$(tela.precio)}`
+        ? `${nombre}: ${panosInvertido(cfg, tela, a)} paños × (${fmtM(h)} + 0,20) = ${fmtM(metros)} m × ${fmt$(tela.precio)}`
+        : `${nombre}: (${fmtM(a)} + 0,10) m × ${fmtM(tela.frunce)} = ${fmtM(metros)} m × ${fmt$(tela.precio)}`
     desglose.push({ concepto: `Tela ${capa === "Tela" ? "" : capa}`.trim(), detalle: detalle.slice(0, 200), importe: Math.round(metros * tela.precio) })
     // El rollo tiene que cubrir el alto en la cortina estándar
     if (cfg.modo === "ESTANDAR" && tela.ancho && tela.ancho < h + 0.2) {

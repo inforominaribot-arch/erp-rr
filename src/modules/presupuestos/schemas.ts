@@ -2,7 +2,7 @@
 // Esquemas de validación Zod
 
 import { z } from "zod"
-import { MAX_DESCRIPCION_LIBRE, MAX_OPCIONES_POR_CORTINA, TIPOS_FILA } from "./types"
+import { MAX_DESCRIPCION_LIBRE, TIPOS_FILA } from "./types"
 import { calculoPrecioSchema } from "./lib/lista-precios-rs"
 
 // ─── Esquema de Ítem de Presupuesto ──────────────────────────────────────────
@@ -88,12 +88,6 @@ export const presupuestoFormSchema = z.object({
     for (const f of filas) {
       const clave = f.esOpcionPrincipal !== false ? "__principal" : (f.nombreOpcion || "").trim().toLowerCase()
       opciones.set(clave, [...(opciones.get(clave) ?? []), f])
-    }
-    if (opciones.size > MAX_OPCIONES_POR_CORTINA) {
-      ctx.addIssue({
-        code: "custom",
-        message: `"${desc}" tiene más de ${MAX_OPCIONES_POR_CORTINA} opciones.`,
-      })
     }
     if (!opciones.has("__principal")) {
       ctx.addIssue({ code: "custom", message: `"${desc}" debe tener una opción principal.` })

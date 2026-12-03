@@ -698,3 +698,12 @@ model Arquitecto {
 
   @@map("arquitectos")
 }
+
+// Valores sueltos del sistema que se recuerdan entre presupuestos (ej: cotización del dólar de Hunter Douglas).
+model Configuracion {
+  clave         String   @id
+  valor         String
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  @@map("configuracion")
+}

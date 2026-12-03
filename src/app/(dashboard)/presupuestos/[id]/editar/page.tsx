@@ -8,6 +8,7 @@ import {
   obtenerTablaMedidaMG,
   obtenerPreciosInsumosPT,
   obtenerTelasTradicional,
+  obtenerCotizacionHD,
 } from "@/modules/presupuestos/queries"
 import { formatearNumeroPresupuesto } from "@/modules/presupuestos/types"
 
@@ -19,13 +20,14 @@ export default async function EditarPresupuestoPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const [presupuesto, clientes, listaRS, tablaMG, preciosPT, telasTradicional] = await Promise.all([
+  const [presupuesto, clientes, listaRS, tablaMG, preciosPT, telasTradicional, cotizacionHD] = await Promise.all([
     obtenerPresupuestoPorId(id),
     obtenerClientesParaPresupuesto(),
     obtenerListaCalculoRS(),
     obtenerTablaMedidaMG(),
     obtenerPreciosInsumosPT(),
     obtenerTelasTradicional(),
+    obtenerCotizacionHD(),
   ])
 
   if (!presupuesto) {
@@ -47,6 +49,7 @@ export default async function EditarPresupuestoPage({
         listaRS={listaRS}
         tablaMG={tablaMG}
         preciosPT={preciosPT}
+        cotizacionHD={cotizacionHD}
         telasTradicional={telasTradicional}
       />
     </div>

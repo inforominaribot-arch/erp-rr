@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma"
 import type { Prisma, ItemPresupuesto, Presupuesto, Cliente, Comanda } from "@prisma/client"
 import { asegurarPlanillaReciente } from "@/modules/proveedores/lib/sincronizar-planilla"
 import type { IPrecioInsumoPT } from "./lib/toldo-pergola"
+import { VALORES_DEFECTO_PRECIOS } from "./lib/calculadora-precios"
 import type { FiltrosPresupuestoInput } from "./schemas"
 import { serializarAvisoMedida } from "@/modules/mediciones/types"
 import type { ICaracteristicasItem } from "@/modules/mediciones/types"
@@ -497,5 +498,18 @@ export async function obtenerTelasTradicional(): Promise<ITelaTradicional[]> {
   } catch (error) {
     console.error("Error al obtener las telas de tradicionales:", error)
     return []
+  }
+}
+
+export const CLAVE_COTIZACION_HD = "cotizacion_usd_hd"
+
+/** Cotización del dólar de Hunter Douglas: la última que se cargó en la calculadora. */
+export async function obtenerCotizacionHD(): Promise<number> {
+  try {
+    const fila = await prisma.configuracion.findUnique({ where: { clave: CLAVE_COTIZACION_HD } })
+    const valor = Number(fila?.valor)
+    return Number.isFinite(valor) && valor > 0 ? valor : VALORES_DEFECTO_PRECIOS.cotizacionUsdHD
+  } catch {
+    return VALORES_DEFECTO_PRECIOS.cotizacionUsdHD
   }
 }

@@ -20,6 +20,8 @@ import {
   X,
   AlertTriangle,
   Hand,
+  ChevronUp,
+  ChevronDown,
 } from "lucide-react"
 import {
   crearPresupuesto,
@@ -34,8 +36,9 @@ import type { IItemMedicion, ICaracteristicasItem, ITelaMedicion } from "@/modul
 import { formatearPrecio } from "@/lib/utils"
 import type { ItemPresupuestoInput, PresupuestoFormInput } from "../schemas"
 import type { IPresupuestoDetalle, MedicionImportable } from "../types"
-import { MAX_DESCRIPCION_LIBRE, MAX_OPCIONES_POR_CORTINA } from "../types"
+import { MAX_DESCRIPCION_LIBRE } from "../types"
 import { calcularTotalesPorOpcion, subtotalPrincipales } from "../lib/alternativas"
+import { moverAmbiente, moverCortina, posicionesOrden } from "../lib/orden-items"
 import {
   filasDeAbertura,
   filasDesdeMedicion,
@@ -98,6 +101,8 @@ interface PresupuestoFormProps {
   preciosPT?: IPrecioInsumoPT[]
   /** Telas de las listas de las tiendas (Alhambra, Bia Brem, Sirota) para las tradicionales */
   telasTradicional?: ITelaTradicional[]
+  /** Cotización del dólar HD: la última que se cargó */
+  cotizacionHD?: number
 }
 
 export function PresupuestoForm({
@@ -109,7 +114,10 @@ export function PresupuestoForm({
   tablaMG = [],
   preciosPT = [],
   telasTradicional = [],
+  cotizacionHD: cotizacionHDInicial,
 }: PresupuestoFormProps) {
+  // Se actualiza al aplicar un precio HD con otra cotización (queda guardada para los próximos)
+  const [cotizacionHD, setCotizacionHD] = useState(cotizacionHDInicial)
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -554,10 +562,6 @@ export function PresupuestoForm({
     const opcionesGrupo = principal.grupoAlternativa
       ? items.filter((o) => o.grupoAlternativa === grupo)
       : [principal]
-    if (cantidadOpciones(opcionesGrupo, grupo) >= MAX_OPCIONES_POR_CORTINA) {
-      setErrorAlternativa(`Máximo ${MAX_OPCIONES_POR_CORTINA} opciones por cortina.`)
-      return
-    }
     const nombresUsados = [
       nombrePrincipal,
       ...opcionesGrupo.filter((o) => o.esOpcionPrincipal === false).map((o) => o.nombreOpcion || ""),
@@ -715,6 +719,50 @@ export function PresupuestoForm({
             {calc.avisoActualizacion}
           </p>
         )}
+      </div>
+    )
+  }
+
+  // ── Orden de ambientes y cortinas (el orden de las filas es el que se guarda y se ve en el presupuesto) ──
+  const posiciones = useMemo(() => posicionesOrden(items), [items])
+
+  const botonOrden = (onClick: () => void, deshabilitado: boolean, arriba: boolean, titulo: string) => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={deshabilitado}
+      title={titulo}
+      className="rounded-md p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800 disabled:opacity-25 disabled:hover:bg-transparent"
+    >
+      {arriba ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+    </button>
+  )
+
+  /** Encabezado de ambiente con las flechas para moverlo entero */
+  function renderEncabezadoAmbiente(idx: number) {
+    const pos = posiciones.get(idx)
+    if (!pos) return null
+    return (
+      <tr key={`amb-${idx}`} className="bg-slate-100/80">
+        <td colSpan={8} className="py-1.5 px-2">
+          <div className="flex items-center gap-1">
+            {botonOrden(() => setItems((prev) => moverAmbiente(prev, pos.ambiente, -1)), pos.ambIdx === 0, true, "Subir este ambiente")}
+            {botonOrden(() => setItems((prev) => moverAmbiente(prev, pos.ambiente, 1)), pos.ambIdx >= pos.cantAmb - 1, false, "Bajar este ambiente")}
+            <span className="ml-1 text-[11px] font-black uppercase tracking-wider text-slate-700">{pos.ambiente}</span>
+          </div>
+        </td>
+      </tr>
+    )
+  }
+
+  /** Flechas para mover la cortina (con sus capas y alternativas) dentro del ambiente */
+  function renderOrdenCortina(idx: number) {
+    const pos = posiciones.get(idx)
+    if (!pos || !pos.esPrimeraDelBloque || pos.cantBloques < 2) return null
+    return (
+      <div className="mt-1 flex items-center gap-0.5">
+        {botonOrden(() => setItems((prev) => moverCortina(prev, idx, -1)), pos.bloqueIdx === 0, true, "Subir esta cortina")}
+        {botonOrden(() => setItems((prev) => moverCortina(prev, idx, 1)), pos.bloqueIdx >= pos.cantBloques - 1, false, "Bajar esta cortina")}
       </div>
     )
   }
@@ -1020,7 +1068,10 @@ export function PresupuestoForm({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {items.map((it, idx) =>
+              {items.flatMap((it, idx) => [
+                idx === 0 || (items[idx - 1].ambiente || "General") !== (it.ambiente || "General")
+                  ? renderEncabezadoAmbiente(idx)
+                  : null,
                 it.esOpcionPrincipal === false ? renderFilaAlternativa(it, idx) : (
                 <tr
                   key={idx}
@@ -1037,6 +1088,7 @@ export function PresupuestoForm({
                       placeholder={it.tipoFila === "LIBRE" ? "Funda para sillón..." : "Living, Dorm..."}
                       className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-800"
                     />
+                    {renderOrdenCortina(idx)}
                   </td>
 
                   {/* Descripción */}
@@ -1090,19 +1142,12 @@ export function PresupuestoForm({
                         />
                       )}
                       {it.tipoFila !== "CONTROL" && it.tipoFila !== "CARGADOR" && it.tipoFila !== "LIBRE" && esPrimeraDeOpcion(it, idx) && (() => {
-                        const cantOpciones = cantidadOpciones(items, it.grupoAlternativa)
-                        const lleno = cantOpciones >= MAX_OPCIONES_POR_CORTINA
                         return (
                           <button
                             type="button"
                             onClick={() => abrirNuevaAlternativa(idx)}
-                            disabled={lleno}
-                            title={
-                              lleno
-                                ? `Máximo ${MAX_OPCIONES_POR_CORTINA} opciones por cortina`
-                                : "Presupuestar esta cortina de otra forma (ej: barral en vez de riel)"
-                            }
-                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold text-indigo-600 hover:bg-indigo-50 disabled:opacity-40 disabled:hover:bg-transparent"
+                            title="Presupuestar esta cortina de otra forma (ej: barral en vez de riel)"
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold text-indigo-600 hover:bg-indigo-50"
                           >
                             <Plus className="h-3 w-3" />
                             {it.capa && it.calculoPrecio?.metodo !== "MG_MOSQUITERO" && it.calculoPrecio?.metodo !== "PT_PERGOLA" && it.calculoPrecio?.metodo !== "PT_VERTICAL_TP1" && it.calculoPrecio?.metodo !== "PT_VERTICAL_TP2" && it.calculoPrecio?.metodo !== "PT_SOLO_TELA" && it.calculoPrecio?.metodo !== "PT_PROYECCION"
@@ -1221,8 +1266,8 @@ export function PresupuestoForm({
                     </button>
                   </td>
                 </tr>
-                )
-              )}
+                ),
+              ])}
             </tbody>
           </table>
         </div>
@@ -1387,6 +1432,8 @@ export function PresupuestoForm({
           listaRS={listaRS}
           tablaMG={tablaMG}
           preciosPT={preciosPT}
+          cotizacionHD={cotizacionHD}
+          onCotizacionHDCambiada={setCotizacionHD}
           anchoInicial={items[calculadoraIndex].ancho}
           altoInicial={items[calculadoraIndex].alto}
           cantidadInicial={items[calculadoraIndex].cantidad}

@@ -831,7 +831,7 @@ Perfeccionar el formulario de medición técnica en obra (`CortinaItemForm`) par
 - `lib/toldo-pergola.ts` (`calcularToldoPergola`, método `PT_PERGOLA`), con X = divisiones + 1:
   tela ⌈(ancho + 0,15) ÷ ancho de tela⌉ paños × (largo + 0,20) m; pitón cerrado del 10 (2X + 3); tensor M8 (X); ojal zincado 25 (X);
   soga nylon 6 mm ⌈2 × largo + 1,5 × alto desde el piso⌉ m; roldana simple y doble n° 4; puente de media ($920); madera listón
-  3 × 1,5 (se compran "ancho" m; precio total de la maderera, a mano); ata soga reforzado; alambre (largo + 0,20) × X m a $500; cubre toldo: cubre techo aluminio
+  3 × 1,5 (se compran "ancho" m; precio total de la maderera, a mano); ata soga Neoluz; alambre (largo + 0,20) × X m a $500; cubre toldo: cubre techo aluminio
   (ancho + 0,10) ml + ménsulas ($53.539 / 24 c/u). Precio = insumos × 1,5 + confección + instalación (a mano).
 - Precios de la planilla de PRINTEMPS (`obtenerPreciosInsumosPT`, se actualiza la copia si tiene más de 6 h). Telas: Sauleda x1,20 / x1,50 / x2,00,
   Muaari Fantasía x1,20 y Lisa x1,60, Sembra 7000 x2,20, 11000 x1,50, Screen Exterior x3,10, Blackout exterior x2,50, Microperforado
@@ -941,3 +941,16 @@ Perfeccionar el formulario de medición técnica en obra (`CortinaItemForm`) par
 - **Presupuesto** (`lib/toldo-proyeccion.ts`, `calcularToldoProyeccion`, método `PT_PROYECCION`): sistema brazo escondido del tipo, origen y brazo, sin compensador, del ancho **redondeado para arriba** (de 5,01 a 5,50 m va el de 5 m; `anchoSistemaPrecio`; ya incluye brazos, soportes y pernos) · manual: máquina importada 11:1 sin escuadra + manijas nacionales · motorizado: motor y control a mano · tubo 70/80 ⌈ancho⌉ m y calotas como el Vertical · frente TP2 ⌈ancho⌉ m · juego de tapas frente TP2 (color perfilería) · enganche terminal italiano (brazo italiano) o reforzado (Italmec y nacional) · tela (proyección + 0,6 con pollerita / + 0,4 sin) × paños · spaghetti fino y grueso 3 × ancho c/u · cubre toldo: cubre techo ⌈ancho + 0,10⌉ ml + 1 soporte por percha (el de Barra Cuadra o el común) + 1 juego de tapas. Precio = insumos × 1,5 + domótica × 2 + confección + instalación.
 - **Calculadora**: en "Toldo PT" se pueden cambiar el origen y la medida del brazo (`opciones.origenBrazo` / `opciones.brazoProyeccion`; si no, los de la medición). Sirve para las mediciones viejas sin brazo (avisan "Falta elegir el brazo").
 - **Solo tela de Proyección**: suma también el spaghetti grueso del frente (3 × ancho).
+
+---
+
+## Actualización — Presupuestos: alternativas, orden, dólar HD, confección y asistente (2026-12-02)
+
+### ✅ Implementado
+- Alternativas por cortina sin límite (se quitó `MAX_OPCIONES_POR_CORTINA`).
+- Orden de ambientes y cortinas en el formulario web (flechas ↑ ↓; `lib/orden-items.ts`). El orden de las filas es el que se guarda (creadoEn escalonado). La tablet no cambia.
+- Subtotal de cada ambiente al pie del ambiente (vista y PDF).
+- Cotización del dólar HD guardada en la tabla `configuracion` (clave `cotizacion_usd_hd`): se usa la última que se aplicó; por defecto 1600.
+- Tradicionales: la tela se calcula con el ancho de confección (ancho + 0,10) en costo y en pedido a las tiendas.
+- Toldo Pérgola Barrio: paños = ⌈(ancho + 0,06 − 0,02) ÷ (ancho tela − 0,02)⌉ (3 cm de dobladillo por lado, 2 cm de solape por unión); acrílica x1,53 con su ancho real. Ata soga: Neoluz.
+- Asistente de ayuda con Gemini (globito abajo a la derecha, solo ADMIN_GENERAL y ADMINISTRACION): `src/modules/asistente`. Herramientas de solo lectura (stock, clientes, presupuestos, comandas, agenda, precios de listas).
