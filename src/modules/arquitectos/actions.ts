@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/prisma"
 import { tienePermisoModuloClientes } from "@/lib/auth"
 import type { ActionResponse } from "@/types"
+import { z } from "zod"
 import { arquitectoSchema, datosArquitecto, type ArquitectoInput } from "./schemas"
 
 const revalidar = (id?: string) => {
@@ -65,5 +66,47 @@ export async function eliminarArquitecto(id: string): Promise<ActionResponse<{ c
   } catch (error) {
     console.error("Error al eliminar el arquitecto:", error)
     return { success: false, error: "No se pudo eliminar el arquitecto." }
+  }
+}
+
+const clienteIdsSchema = z.array(z.string().uuid("Cliente inválido")).min(1, "Elegí al menos un cliente").max(1000)
+
+/**
+ * Agrega clientes al arquitecto. Si un cliente tenía otro arquitecto, se cambia a este
+ * (la confirmación del cambio se pide en pantalla antes de llegar acá).
+ */
+export async function asignarClientesArquitecto(
+  arquitectoId: string,
+  clienteIds: string[]
+): Promise<ActionResponse<{ agregados: number; cambiados: number }>> {
+  try {
+    const auth = await tienePermisoModuloClientes()
+    if (!auth.permitido) return { success: false, error: auth.error || "No autorizado" }
+    const v = clienteIdsSchema.safeParse([...new Set(clienteIds)])
+    if (!v.success) return { success: false, error: v.error.issues.map((e) => e.message).join(", ") }
+
+    const arquitecto = await prisma.arquitecto.findUnique({ where: { id: arquitectoId }, select: { id: true } })
+    if (!arquitecto) return { success: false, error: "El arquitecto no existe." }
+
+    const clientes = await prisma.cliente.findMany({
+      where: { id: { in: v.data } },
+      select: { id: true, arquitectos: { select: { id: true } } },
+    })
+    if (clientes.length !== v.data.length) return { success: false, error: "Algún cliente ya no existe. Recargá la página." }
+
+    const cambiados = clientes.filter((c) => c.arquitectos.some((a) => a.id !== arquitectoId)).length
+    await prisma.$transaction(
+      clientes.map((c) =>
+        prisma.cliente.update({ where: { id: c.id }, data: { arquitectos: { set: [{ id: arquitectoId }] } } })
+      )
+    )
+    revalidar(arquitectoId)
+    for (const c of clientes) {
+      for (const a of c.arquitectos) if (a.id !== arquitectoId) revalidatePath(`/arquitectos/${a.id}`)
+    }
+    return { success: true, data: { agregados: clientes.length, cambiados } }
+  } catch (error) {
+    console.error("Error al asignar clientes al arquitecto:", error)
+    return { success: false, error: "No se pudieron agregar los clientes." }
   }
 }

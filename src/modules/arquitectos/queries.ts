@@ -71,3 +71,28 @@ export async function obtenerArquitectoPorId(id: string) {
 }
 
 export type IArquitectoDetalle = NonNullable<Awaited<ReturnType<typeof obtenerArquitectoPorId>>>
+
+export interface IClienteParaAsignar {
+  id: string
+  nombre: string
+  localidad: string | null
+  arquitectos: IArquitectoOpcion[]
+}
+
+/** Todos los clientes con sus arquitectos, para elegir cuáles se agregan a un arquitecto. */
+export async function obtenerClientesParaAsignar(): Promise<IClienteParaAsignar[]> {
+  try {
+    return await prisma.cliente.findMany({
+      orderBy: { nombre: "asc" },
+      select: {
+        id: true,
+        nombre: true,
+        localidad: true,
+        arquitectos: { orderBy: { nombre: "asc" }, select: { id: true, nombre: true } },
+      },
+    })
+  } catch (error) {
+    console.error("Error al obtener los clientes:", error)
+    return []
+  }
+}

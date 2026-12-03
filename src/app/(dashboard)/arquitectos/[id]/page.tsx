@@ -2,13 +2,13 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { ArquitectoDetalle } from "@/modules/arquitectos/components/arquitecto-detalle"
-import { obtenerArquitectoPorId } from "@/modules/arquitectos/queries"
+import { obtenerArquitectoPorId, obtenerClientesParaAsignar } from "@/modules/arquitectos/queries"
 
 export const dynamic = "force-dynamic"
 
 export default async function ArquitectoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const arquitecto = await obtenerArquitectoPorId(id)
+  const [arquitecto, clientesParaAsignar] = await Promise.all([obtenerArquitectoPorId(id), obtenerClientesParaAsignar()])
   if (!arquitecto) notFound()
 
   return (
@@ -17,7 +17,7 @@ export default async function ArquitectoPage({ params }: { params: Promise<{ id:
         <ArrowLeft className="h-4 w-4" />
         Todos los arquitectos
       </Link>
-      <ArquitectoDetalle arquitecto={arquitecto} />
+      <ArquitectoDetalle arquitecto={arquitecto} clientesParaAsignar={clientesParaAsignar} />
     </div>
   )
 }

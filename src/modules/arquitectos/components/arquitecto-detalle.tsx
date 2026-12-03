@@ -5,24 +5,33 @@
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Edit2, Mail, Phone, Ruler, Search, Trash2, Users } from "lucide-react"
+import { Edit2, Mail, Phone, Ruler, Search, Trash2, UserPlus, Users } from "lucide-react"
 import { ClienteEstadoBadge } from "@/modules/clientes/components/cliente-estado-badge"
 import type { EstadoCliente } from "@/types"
 import { eliminarArquitecto } from "../actions"
-import type { IArquitectoDetalle } from "../queries"
+import type { IArquitectoDetalle, IClienteParaAsignar } from "../queries"
 import { ArquitectoFormModal } from "./arquitecto-form-modal"
+import { AgregarClientesModal } from "./agregar-clientes-modal"
 
 const norm = (s: string | null | undefined) =>
   (s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
 const fecha = (d: Date | string) =>
   new Date(d).toLocaleDateString("es-AR", { day: "2-digit", month: "short", year: "numeric" })
 
-export function ArquitectoDetalle({ arquitecto }: { arquitecto: IArquitectoDetalle }) {
+export function ArquitectoDetalle({
+  arquitecto,
+  clientesParaAsignar,
+}: {
+  arquitecto: IArquitectoDetalle
+  clientesParaAsignar: IClienteParaAsignar[]
+}) {
   const router = useRouter()
   const [, startTransition] = useTransition()
   const [editando, setEditando] = useState(false)
   const [busqueda, setBusqueda] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [agregando, setAgregando] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
 
   const q = norm(busqueda.trim())
   const clientes = q
@@ -97,6 +106,18 @@ export function ArquitectoDetalle({ arquitecto }: { arquitecto: IArquitectoDetal
             <Users className="h-4 w-4 text-indigo-600" />
             Clientes ({arquitecto.clientes.length})
           </h2>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <button
+            type="button"
+            onClick={() => {
+              setAviso(null)
+              setAgregando(true)
+            }}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700"
+          >
+            <UserPlus className="h-4 w-4" />
+            Agregar clientes
+          </button>
           <div className="relative sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -106,11 +127,13 @@ export function ArquitectoDetalle({ arquitecto }: { arquitecto: IArquitectoDetal
               className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
           </div>
+          </div>
         </div>
+        {aviso && <p className="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800">{aviso}</p>}
         {clientes.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-slate-500">
             {arquitecto.clientes.length === 0
-              ? "Todavía no tiene clientes. Se asignan desde la ficha de cada cliente."
+              ? "Todavía no tiene clientes. Tocá \"Agregar clientes\" o asignalos desde la ficha de cada cliente."
               : "Ningún cliente coincide con la búsqueda."}
           </p>
         ) : (
@@ -147,6 +170,19 @@ export function ArquitectoDetalle({ arquitecto }: { arquitecto: IArquitectoDetal
           </ul>
         )}
       </div>
+
+      {agregando && (
+        <AgregarClientesModal
+          arquitecto={{ id: arquitecto.id, nombre: arquitecto.nombre }}
+          clientes={clientesParaAsignar}
+          onCerrar={() => setAgregando(false)}
+          onGuardado={(mensaje) => {
+            setAgregando(false)
+            setAviso(mensaje)
+            startTransition(() => router.refresh())
+          }}
+        />
+      )}
 
       {editando && (
         <ArquitectoFormModal
