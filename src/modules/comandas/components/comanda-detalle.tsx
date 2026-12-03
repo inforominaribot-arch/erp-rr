@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react"
 import { textoMosquitero } from "@/modules/mediciones/lib/mosquiteros"
 import { textoNocheTotal } from "@/modules/mediciones/lib/noche-total"
-import { contarCortinas, detalleCapasComanda } from "../lib/detalle-capas"
+import { contarCortinas, detalleCapasComanda, textoDetalleCapa } from "../lib/detalle-capas"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -701,13 +701,7 @@ export function ComandaDetalle({
                                 {detalleCapasComanda(c).map((d) => (
                                   <div key={d.capa} className="text-[11px]">
                                     <span className="text-slate-400 font-semibold">{d.capa} ({d.tipo}):</span>{" "}
-                                    {[
-                                      d.caida && `Caída ${d.caida.toLowerCase()}`,
-                                      d.posicion && `Posición ${d.posicion.toLowerCase()}`,
-                                      d.mando && `Mando ${d.mando}`,
-                                    ]
-                                      .filter(Boolean)
-                                      .join(" · ")}
+                                    {textoDetalleCapa(d)}
                                   </div>
                                 ))}
 

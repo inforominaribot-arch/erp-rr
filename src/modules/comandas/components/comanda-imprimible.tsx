@@ -11,7 +11,7 @@ import {
 import { textoRielesBarrales } from "@/modules/presupuestos/lib/explosion-materiales"
 import { fmtMedida } from "@/lib/utils"
 import { esPergola, etiquetaLugarFijacion } from "@/modules/mediciones/lib/toldos"
-import { contarCortinas, detalleCapasComanda, llevaGanchos } from "../lib/detalle-capas"
+import { contarCortinas, detalleCapasComanda, textoDetalleCapa, llevaGanchos } from "../lib/detalle-capas"
 
 interface ComandaImprimibleProps {
   comanda: IComandaDetalle
@@ -373,13 +373,7 @@ export function ComandaImprimible({
                                     <div key={d.capa}>
                                       <strong>{d.capa}</strong>
                                       <span className="text-slate-900"> ({d.tipo}): </span>
-                                      {[
-                                        d.caida && `Caída ${d.caida.toLowerCase()}`,
-                                        d.posicion && `Posición ${d.posicion.toLowerCase()}`,
-                                        d.mando && `Mando ${d.mando}`,
-                                      ]
-                                        .filter(Boolean)
-                                        .join(" · ")}
+                                      {textoDetalleCapa(d)}
                                     </div>
                                   ))}
                                 </div>

@@ -13,6 +13,20 @@ export interface IDetalleCapaComanda {
   posicion: string | null
   /** Mando de cada cortina: "Derecha" o "C1 Izq · C2 Der" */
   mando: string | null
+  /** Otros datos de la capa (persiana de aluminio: lámina, color, tensor) */
+  extras?: string[]
+}
+
+/** Texto de los datos de una capa: "Caída por delante · Mando Derecha · Lámina 25 mm" */
+export function textoDetalleCapa(d: IDetalleCapaComanda): string {
+  return [
+    d.caida && `Caída ${d.caida.toLowerCase()}`,
+    d.posicion && `Posición ${d.posicion.toLowerCase()}`,
+    d.mando && (d.mando === "Sin mando" ? "Sin mando" : `Mando ${d.mando}`),
+    ...(d.extras ?? []),
+  ]
+    .filter(Boolean)
+    .join(" · ")
 }
 
 const corto = (m: LadoMando) => (m.startsWith("Izq") ? "Izq" : m.startsWith("Der") ? "Der" : m)
@@ -67,7 +81,23 @@ export function detalleCapasComanda(c: ICaracteristicasItem | null | undefined):
       mando,
     })
   }
-  return resultado.filter((d) => d.caida || d.posicion || d.mando)
+  // Persiana de aluminio: mando, lámina, color y tensor (va atrás si lleva Gasa adelante)
+  if (c.tipo === "Aluminio") {
+    const al = c.aluminio
+    resultado.push({
+      capa: "Persiana",
+      tipo: "Aluminio",
+      caida: null,
+      posicion: c.gaza?.activa ? "Atrás" : null,
+      mando: al?.mando || "Derecho",
+      extras: [
+        `Lámina ${al?.tipoLamina || "25 mm"}`,
+        `Color ${(al?.color || "Aluminio").toLowerCase()}`,
+        ...(al?.tensor ? ["Con tensor"] : []),
+      ],
+    })
+  }
+  return resultado.filter((d) => d.caida || d.posicion || d.mando || d.extras?.length)
 }
 
 /** Lleva ganchos: alguna capa Tradicional común (no motorizada) con riel. */
