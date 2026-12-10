@@ -8,6 +8,7 @@ import { Search, Tags, Check, Loader2, AlertCircle, Info, RefreshCw } from "luci
 import { formatearPrecio } from "@/lib/utils"
 import { actualizarItemListaPrecio } from "../actions"
 import { recalcularPresupuestosConListaAction } from "@/modules/presupuestos/actions"
+import { SubirListaMedida } from "./subir-lista-medida"
 import {
   CATEGORIAS_LISTA_PRECIO,
   type CategoriaListaPrecio,
@@ -17,11 +18,19 @@ import {
 interface ListaPreciosProveedorProps {
   items: IListaPrecioItem[]
   puedeAdministrar: boolean
+  proveedorId?: string
+  /** Lista de cortinas roller de Rollershade: se puede actualizar desde el PDF */
+  puedeSubirRoller?: boolean
 }
 
 const UNIDADES: Record<string, string> = { ml: "ml", m2: "m²", u: "u", par: "par" }
 
-export function ListaPreciosProveedor({ items: itemsIniciales, puedeAdministrar }: ListaPreciosProveedorProps) {
+export function ListaPreciosProveedor({
+  items: itemsIniciales,
+  puedeAdministrar,
+  proveedorId,
+  puedeSubirRoller = false,
+}: ListaPreciosProveedorProps) {
   const [items, setItems] = useState(itemsIniciales)
   const [busqueda, setBusqueda] = useState("")
   const [categoria, setCategoria] = useState<CategoriaListaPrecio | "TODAS">("TODAS")
@@ -148,6 +157,10 @@ export function ListaPreciosProveedor({ items: itemsIniciales, puedeAdministrar 
           </button>
         )}
       </div>
+
+      {puedeAdministrar && puedeSubirRoller && proveedorId && (
+        <SubirListaMedida proveedorId={proveedorId} tipo="roller" etiqueta="Subir lista roller nueva (PDF)" />
+      )}
 
       {mensaje && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">

@@ -32,6 +32,43 @@ function indiceColumna(ref: string): number {
   return n - 1
 }
 
+/**
+ * Filas de un .csv (separado por ";" o ","). Acepta UTF-8 o el formato de Windows (Latin-1),
+ * que es como lo exportan los sistemas de algunos proveedores (ej: Alhambra).
+ */
+export function leerFilasCsv(datos: ArrayBuffer | Uint8Array): Celda[][] {
+  const bytes = datos instanceof Uint8Array ? datos : new Uint8Array(datos)
+  let texto: string
+  try {
+    texto = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  } catch {
+    texto = new TextDecoder("windows-1252").decode(bytes)
+  }
+  texto = texto.replace(/^\uFEFF/, "")
+  const lineas = texto.split(/\r?\n/)
+  const inicio = lineas.slice(0, 10).join("\n")
+  const separador = inicio.split(";").length >= inicio.split(",").length ? ";" : ","
+  return lineas.map((l) => {
+    const celdas: string[] = []
+    let actual = ""
+    let comillas = false
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i]
+      if (c === '"') {
+        if (comillas && l[i + 1] === '"') {
+          actual += '"'
+          i++
+        } else comillas = !comillas
+      } else if (c === separador && !comillas) {
+        celdas.push(actual)
+        actual = ""
+      } else actual += c
+    }
+    celdas.push(actual)
+    return celdas.map((c) => (c.trim() === "" ? null : c))
+  })
+}
+
 /** Filas de la primera hoja de un .xlsx (la fila i del array es la fila i+1 de Excel). */
 export async function leerFilasXlsx(datos: ArrayBuffer | Uint8Array): Promise<Celda[][]> {
   const zip = await JSZip.loadAsync(datos)
@@ -91,12 +128,19 @@ export async function leerFilasXlsx(datos: ArrayBuffer | Uint8Array): Promise<Ce
  * Las celdas se separan con dos espacios si hay un hueco grande entre ellas.
  */
 export async function leerRenglonesPdf(datos: ArrayBuffer | Uint8Array): Promise<string[]> {
+  return (await leerPaginasPdf(datos)).flat()
+}
+
+/** Igual que leerRenglonesPdf, pero separado por página (el índice 0 es la página 1). */
+export async function leerPaginasPdf(datos: ArrayBuffer | Uint8Array): Promise<string[][]> {
   const { getDocumentProxy } = await import("unpdf")
   // pdf.js no acepta Buffer de Node: siempre una copia como Uint8Array común
   const bytes = datos instanceof Uint8Array ? new Uint8Array(datos) : new Uint8Array(datos)
   const pdf = await getDocumentProxy(bytes)
-  const renglones: string[] = []
+  const paginas: string[][] = []
   for (let p = 1; p <= pdf.numPages; p++) {
+    const renglones: string[] = []
+    paginas.push(renglones)
     const pagina = await pdf.getPage(p)
     const contenido = await pagina.getTextContent()
     const palabras: { x: number; y: number; ancho: number; alto: number; texto: string }[] = []
@@ -132,5 +176,5 @@ export async function leerRenglonesPdf(datos: ArrayBuffer | Uint8Array): Promise
       if (limpia.trim()) renglones.push(limpia)
     }
   }
-  return renglones
+  return paginas
 }

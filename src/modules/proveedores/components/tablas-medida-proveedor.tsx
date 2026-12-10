@@ -1,15 +1,24 @@
 "use client"
 
 // Ficha del proveedor: resumen de sus tablas de precios por medida (ancho × alto, ej: mosquiteros MagicRoll).
-// Se cargan con scripts/importar-tablas-medida.mjs; acá se ven y se recalculan los presupuestos abiertos.
+// La lista nueva se sube en PDF (se revisa antes de guardar); acá se ven y se recalculan los presupuestos abiertos.
 
 import { useState, useTransition } from "react"
 import { Grid3x3, Loader2, RefreshCw, Check, AlertCircle } from "lucide-react"
 import { formatearPrecio } from "@/lib/utils"
 import { recalcularPresupuestosConListaAction } from "@/modules/presupuestos/actions"
 import type { IResumenTablaMedida } from "../types"
+import { SubirListaMedida } from "./subir-lista-medida"
 
-export function TablasMedidaProveedor({ tablas }: { tablas: IResumenTablaMedida[] }) {
+export function TablasMedidaProveedor({
+  tablas,
+  proveedorId,
+  puedeAdministrar = false,
+}: {
+  tablas: IResumenTablaMedida[]
+  proveedorId: string
+  puedeAdministrar?: boolean
+}) {
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [recalculando, setRecalculando] = useState(false)
@@ -61,6 +70,8 @@ export function TablasMedidaProveedor({ tablas }: { tablas: IResumenTablaMedida[
           Recalcular presupuestos abiertos
         </button>
       </div>
+
+      {puedeAdministrar && <SubirListaMedida proveedorId={proveedorId} />}
 
       {mensaje && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">

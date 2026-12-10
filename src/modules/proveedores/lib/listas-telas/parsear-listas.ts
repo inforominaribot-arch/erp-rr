@@ -19,8 +19,8 @@ export const FORMATOS_LISTA_TELAS: Record<
   FormatoListaTelas,
   { nombre: string; recargo: number; textoRecargo: string; archivo: string }
 > = {
-  ALHAMBRA: { nombre: "Alhambra", recargo: 1.5, textoRecargo: "× 1,5 (la lista ya trae IVA)", archivo: "Excel o PDF" },
-  BIA_BREM: { nombre: "Bia Brem", recargo: 1.21 * 1.5, textoRecargo: "× 1,21 × 1,5", archivo: "Excel o PDF" },
+  ALHAMBRA: { nombre: "Alhambra", recargo: 1.5, textoRecargo: "× 1,5 (la lista ya trae IVA)", archivo: "Excel, CSV o PDF" },
+  BIA_BREM: { nombre: "Bia Brem", recargo: 1.21 * 1.5, textoRecargo: "× 1,21 × 1,5", archivo: "Excel, CSV o PDF" },
   SIROTA: { nombre: "Sirota", recargo: 1.21 * 1.5, textoRecargo: "× 1,21 × 1,5", archivo: "PDF o Excel" },
   TELA_ENTREGO: {
     nombre: "TelaEntrego",
@@ -208,8 +208,33 @@ export function parsearPdfTelas(renglones: string[]): FilaTela[] {
       precio,
     })
   }
+  if (res.length === 0) res.push(...parsearPdfTelasPorRubro(renglones))
   if (res.length === 0) throw new Error("No encontré telas con precio en el PDF (¿es la lista de precios del proveedor?).")
   return nombresUnicos(res)
+}
+
+// ─── PDF estilo Alhambra: "5176  BAMBOO COCO  2,50  $ 15.701", con renglones de rubro en el medio ─────
+
+const RE_RENGLON_RUBRO = /^(\d{1,6})\s+(.+?)\s+(\d{1,2},\d{2})\s+\$\s*(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?)$/
+
+function parsearPdfTelasPorRubro(renglones: string[]): FilaTela[] {
+  const res: FilaTela[] = []
+  let rubro: string | null = null
+  for (const r of renglones) {
+    const t = limpio(r)
+    if (!t) continue
+    const m = t.match(RE_RENGLON_RUBRO)
+    if (m) {
+      const precio = leerPrecio(m[4])
+      if (!precio) continue
+      res.push({ nombre: m[2].trim(), descripcion: null, rubro, codigo: m[1], ancho: leerAncho(m[3]), precio })
+      continue
+    }
+    // Encabezados de cada hoja: no son rubros
+    if (/^listado de precios|^articulo\b/.test(normal(t))) continue
+    if (!/\$/.test(t)) rubro = t
+  }
+  return res
 }
 
 // ─── PDF de TelaEntrego ──────────────────────────────────────────────────────

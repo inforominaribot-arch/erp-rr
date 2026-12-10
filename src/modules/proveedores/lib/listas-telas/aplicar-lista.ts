@@ -8,7 +8,7 @@
 // En los dos casos queda registrado que la lista se actualizó este mes (para el aviso del día 1).
 
 import { prisma } from "@/lib/prisma"
-import { leerFilasXlsx, leerRenglonesPdf } from "./leer-archivos"
+import { leerFilasCsv, leerFilasXlsx, leerRenglonesPdf } from "./leer-archivos"
 import {
   distancia,
   esFormatoListaTelas,
@@ -54,7 +54,9 @@ export async function subirListaProveedor(
   if (esFormatoListaTelas(proveedor.formatoListaTelas)) {
     const filas = esPdf(nombreArchivo, datos)
       ? parsearPdfTelas(await leerRenglonesPdf(datos))
-      : parsearExcelTelas(await leerFilasXlsx(datos))
+      : nombreArchivo.toLowerCase().endsWith(".csv")
+        ? parsearExcelTelas(leerFilasCsv(datos))
+        : parsearExcelTelas(await leerFilasXlsx(datos))
     return aplicarListaTelas(proveedorId, filas)
   }
 

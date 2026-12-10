@@ -25,7 +25,7 @@ export function SubirListaPrecios({ proveedorId, archivo, compacto = false }: Su
   const [resultado, setResultado] = useState<IResultadoListaSubida | null>(null)
   const [confirmada, setConfirmada] = useState(false)
 
-  const acepta = archivo === "PDF" ? ".pdf,application/pdf" : ".xlsx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  const acepta = archivo === "PDF" ? ".pdf,application/pdf" : ".xlsx,.csv,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
   function subir(file: File) {
     setError(null)

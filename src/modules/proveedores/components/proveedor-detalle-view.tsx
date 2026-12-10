@@ -243,7 +243,14 @@ export function ProveedorDetalleView({
 
       {/* ── LISTA DE PRECIOS (solo para quien puede ver costos) ── */}
       {puedeVerCostos && listaPrecios.length > 0 && (
-        <ListaPreciosProveedor items={listaPrecios} puedeAdministrar={puedeAdministrar} />
+        <ListaPreciosProveedor
+          // Al subir una lista nueva cambian las fechas: se vuelve a armar con los precios nuevos
+          key={listaPrecios.reduce((m, i) => Math.max(m, new Date(i.actualizadoEn).getTime()), 0)}
+          items={listaPrecios}
+          puedeAdministrar={puedeAdministrar}
+          proveedorId={proveedor.id}
+          puedeSubirRoller={proveedor.marcas.includes("RS")}
+        />
       )}
 
       {/* ── PLANILLA DE PRECIOS DE GOOGLE SHEETS (ej: PRINTEMPS) ── */}
@@ -258,7 +265,7 @@ export function ProveedorDetalleView({
       )}
 
       {/* ── TABLAS DE PRECIOS POR MEDIDA (ej: MagicRoll) ── */}
-      {puedeVerCostos && tablasMedida.length > 0 && <TablasMedidaProveedor tablas={tablasMedida} />}
+      {puedeVerCostos && tablasMedida.length > 0 && <TablasMedidaProveedor tablas={tablasMedida} proveedorId={proveedor.id} puedeAdministrar={puedeAdministrar} />}
 
       {/* ── SECCIÓN 1: CATÁLOGO DE INSUMOS PROVISTOS ── */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">

@@ -24,6 +24,8 @@ import { actualizarItemListaPrecioSchema, type ActualizarItemListaPrecioInput } 
 import type { IProveedor, IOrdenCompra, IProductoProveedor } from "./types"
 import { sincronizarPlanillaProveedor, type IResultadoSyncPlanilla } from "./lib/sincronizar-planilla"
 import { z } from "zod"
+import { aplicarListaMedidaPdf, revisarListaMedidaPdf, type IRevisionListaMedida } from "./lib/tablas-medida-pdf"
+import { aplicarListaRollerPdf, revisarListaRollerPdf } from "./lib/lista-roller-pdf"
 import { formatearNumeroOC } from "./types"
 import {
   confirmarListaSinCambios,
@@ -792,5 +794,85 @@ export async function confirmarListaSinCambiosAction(proveedorId: string): Promi
   } catch (error) {
     console.error("Error al confirmar la lista sin cambios:", error)
     return { success: false, error: "No se pudo guardar." }
+  }
+}
+
+// ─── Tablas por medida desde el PDF del proveedor (ej: MagicRoll) ─────────────
+
+// El PDF se lee en el navegador: llega el texto de cada página
+const paginasPdfSchema = z.array(z.array(z.string().max(2000)).max(2000)).min(1).max(300)
+
+async function validarListaMedida(proveedorId: string, paginas: unknown) {
+  const auth = await tienePermisoModuloProveedores("administracion")
+  if (!auth.permitido || !auth.puedeAdministrar) {
+    throw new Error(auth.error || "No tenés permisos para actualizar listas de precios.")
+  }
+  return { id: z.string().uuid().parse(proveedorId), texto: paginasPdfSchema.parse(paginas) }
+}
+
+/** Lee el texto del PDF y muestra qué cambiaría en cada tabla, sin guardar. */
+export async function revisarListaMedidaAction(
+  proveedorId: string,
+  paginas: string[][]
+): Promise<ActionResponse<IRevisionListaMedida>> {
+  try {
+    const { id, texto } = await validarListaMedida(proveedorId, paginas)
+    return { success: true, data: await revisarListaMedidaPdf(id, texto) }
+  } catch (error) {
+    console.error("Error al revisar la lista por medida:", error)
+    return { success: false, error: error instanceof Error ? error.message : "No se pudo leer la lista." }
+  }
+}
+
+/** Guarda los precios nuevos de las tablas que coinciden. */
+export async function aplicarListaMedidaAction(
+  proveedorId: string,
+  paginas: string[][]
+): Promise<ActionResponse<IRevisionListaMedida>> {
+  try {
+    const { id, texto } = await validarListaMedida(proveedorId, paginas)
+    const resultado = await aplicarListaMedidaPdf(id, texto)
+    revalidatePath(`/proveedores/${id}`)
+    return { success: true, data: resultado }
+  } catch (error) {
+    console.error("Error al cargar la lista por medida:", error)
+    return { success: false, error: error instanceof Error ? error.message : "No se pudo cargar la lista." }
+  }
+}
+
+// ─── Lista de cortinas roller desde el PDF del proveedor (Rollershade) ────────
+
+/** "Diciembre 2026" */
+function mesActual(): string {
+  const s = new Date().toLocaleDateString("es-AR", { month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" })
+  const t = s.replace(/ de /, " ")
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+export async function revisarListaRollerAction(
+  proveedorId: string,
+  paginas: string[][]
+): Promise<ActionResponse<IRevisionListaMedida>> {
+  try {
+    const { id, texto } = await validarListaMedida(proveedorId, paginas)
+    return { success: true, data: await revisarListaRollerPdf(id, texto) }
+  } catch (error) {
+    console.error("Error al revisar la lista roller:", error)
+    return { success: false, error: error instanceof Error ? error.message : "No se pudo leer la lista." }
+  }
+}
+
+export async function aplicarListaRollerAction(
+  proveedorId: string,
+  paginas: string[][]
+): Promise<ActionResponse<IRevisionListaMedida>> {
+  try {
+    const { id, texto } = await validarListaMedida(proveedorId, paginas)
+    const resultado = await aplicarListaRollerPdf(id, texto, mesActual())
+    revalidatePath(`/proveedores/${id}`)
+    return { success: true, data: resultado }
+  } catch (error) {
+    console.error("Error al cargar la lista roller:", error)
+    return { success: false, error: error instanceof Error ? error.message : "No se pudo cargar la lista." }
   }
 }
