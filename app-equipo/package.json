@@ -1,0 +1,9 @@
+{
+  "name": "rr-equipo",
+  "private": true,
+  "description": "App de celular de Taller e Instalación. Se compila con npm run build:equipo (desde erp-rr) y se abre app-equipo/android en Android Studio.",
+  "dependencies": {
+    "@capacitor/android": "^8.5.2",
+    "@capacitor/core": "^8.5.2"
+  }
+}

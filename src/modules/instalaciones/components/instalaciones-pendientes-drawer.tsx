@@ -44,7 +44,7 @@ export function InstalacionesPendientesDrawer({
           </span>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          Listas en taller o en producción avanzada
+          Aprobadas sin fecha confirmada (en gris en el calendario)
         </p>
 
         {/* Buscador */}
@@ -105,6 +105,15 @@ export function InstalacionesPendientesDrawer({
                     <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
                     <span className="truncate">
                       {comanda.cliente.localidad || comanda.cliente.direccion}
+                    </span>
+                  </div>
+                )}
+
+                {comanda.fechaEntrega && (
+                  <div className="mt-1 text-[11px] text-slate-500">
+                    Fecha tentativa:{" "}
+                    <span className="font-semibold text-slate-700">
+                      {new Date(comanda.fechaEntrega).toLocaleDateString("es-AR", { timeZone: "UTC" })}
                     </span>
                   </div>
                 )}

@@ -19,6 +19,7 @@ import {
   type ActualizarNotasComandaInput,
   type RegistrarOrdenPedidoInput,
 } from "./schemas"
+import { marcarItemComanda } from "./lib/marcar-item"
 import {
   asegurarPedidosItems,
   recalcularEstadoComanda,
@@ -345,59 +346,18 @@ export async function toggleCompletadoItemComanda(
       return { success: false, error: auth.error || "No autorizado" }
     }
 
-    const item = await prisma.itemComanda.findUnique({
-      where: { id: itemId },
-      include: {
-        comanda: {
-          include: {
-            items: true,
-            presupuesto: true,
-          },
-        },
-      },
-    })
-
-    if (!item) {
+    const marcado = await marcarItemComanda(itemId, completadoForzado)
+    if (!marcado) {
       return { success: false, error: "El ítem de comanda no existe." }
     }
 
-    const nuevoCompletado =
-      completadoForzado !== undefined ? completadoForzado : !item.completado
-
-    // Evaluar en transacción
-    const resultado = await prisma.$transaction(async (tx) => {
-      if (item.tipo === "PEDIR_PROVEEDOR") {
-        // En cortinas de proveedor "listo" = todas sus capas recibidas
-        await asegurarPedidosItems(tx, [itemId])
-        await tx.pedidoProveedorItem.updateMany({
-          where: { itemComandaId: itemId },
-          data: nuevoCompletado
-            ? { estado: "PEDIDO_RECIBIDO", fechaRecibido: new Date() }
-            : { estado: "PEDIDO_REALIZADO", fechaRecibido: null },
-        })
-      }
-      await tx.itemComanda.update({
-        where: { id: itemId },
-        data: { completado: nuevoCompletado },
-      })
-
-      const nuevoEstadoComanda =
-        (await recalcularEstadoComanda(tx, item.comandaId)) ?? item.comanda.estado
-
-      return {
-        id: itemId,
-        completado: nuevoCompletado,
-        comandaEstado: nuevoEstadoComanda as EstadoComanda,
-      }
-    })
-
     revalidatePath("/produccion")
     revalidatePath("/comandas")
-    revalidatePath(`/comandas/${item.comandaId}`)
+    revalidatePath(`/comandas/${marcado.comandaId}`)
 
     return {
       success: true,
-      data: resultado,
+      data: { id: marcado.id, completado: marcado.completado, comandaEstado: marcado.comandaEstado },
     }
   } catch (error) {
     console.error("Error al actualizar completado del ítem:", error)

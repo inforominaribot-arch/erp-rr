@@ -196,7 +196,7 @@ export function InstaladorItinerarioCard({ instalacion }: Props) {
           Ver Ficha Técnica / Hoja A4
         </Link>
 
-        {instalacion.estado === "PROGRAMADA" && (
+        {(instalacion.estado === "PROGRAMADA" || instalacion.estado === "PARCIAL") && (
           <button
             onClick={() => setModalCompletarAbierto(true)}
             className="min-h-[48px] flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 transition-colors shadow-sm active:scale-95 w-full sm:w-auto"

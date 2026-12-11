@@ -6,7 +6,7 @@ import { obtenerUsuarioActual } from "@/lib/auth"
 export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, x-sync-api-key",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, x-sync-api-key, x-rol-prueba",
 }
 
 export function handleCorsPreflight() {

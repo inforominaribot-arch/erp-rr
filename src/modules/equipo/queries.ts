@@ -1,0 +1,124 @@
+// Módulo: App del equipo
+// Lo que baja la app del celular: calendario de instalaciones, comandas y fichas de Producción (solo lectura).
+
+import type { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { cantidadDeCortinas } from "@/modules/mediciones/lib/cortinas-fisicas"
+import type { ICaracteristicasItem } from "@/modules/mediciones/types"
+import { fechaEntregaDesdeAceptacion } from "@/modules/comandas/lib/fecha-entrega"
+import type {
+  ICortinaEquipo,
+  IComandaResumenEquipo,
+  IDatosEquipo,
+  IEventoEquipo,
+  IFichaProduccion,
+  IUsuarioEquipo,
+} from "./types"
+
+/** Instalaciones ya hechas que se siguen mostrando en el calendario */
+const DIAS_HACIA_ATRAS = 60
+
+const INCLUDE_COMANDA = {
+  presupuesto: { select: { fechaAceptacion: true, cliente: true } },
+  items: {
+    orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }],
+    include: { pedidos: { select: { marca: true } } },
+  },
+  instalacion: true,
+} satisfies Prisma.ComandaInclude
+
+type ComandaCompleta = Prisma.ComandaGetPayload<{ include: typeof INCLUDE_COMANDA }>
+
+const dia = (d: Date) => d.toISOString().slice(0, 10)
+
+function cortinas(c: ComandaCompleta): ICortinaEquipo[] {
+  return c.items.map((i) => ({
+    id: i.id,
+    descripcion: i.descripcion,
+    ambiente: i.ambiente,
+    ancho: Number(i.ancho),
+    alto: Number(i.alto),
+    cantidad: cantidadDeCortinas(
+      i.caracteristicas as unknown as ICaracteristicasItem,
+      Number(i.ancho),
+      Number(i.alto),
+      i.cantidad
+    ),
+    tipo: i.tipo,
+    marca: i.pedidos.find((p) => p.marca)?.marca ?? null,
+    listo: i.completado,
+    instalado: i.instalado,
+  }))
+}
+
+function fechaEntrega(c: ComandaCompleta): Date {
+  return c.fechaEntrega ?? fechaEntregaDesdeAceptacion(c.presupuesto.fechaAceptacion ?? c.creadoEn)
+}
+
+function evento(c: ComandaCompleta): IEventoEquipo {
+  const cli = c.presupuesto.cliente
+  const inst = c.instalacion && c.instalacion.estado !== "CANCELADA" ? c.instalacion : null
+  const lista = cortinas(c)
+  const notas = [inst?.notas, c.notas].filter(Boolean).join("\n\n") || null
+  return {
+    id: inst?.id ?? c.id,
+    tipo: inst ? "INSTALACION" : "TENTATIVA",
+    comandaId: c.id,
+    comandaNumero: c.numero,
+    fecha: dia(inst ? inst.fecha : fechaEntrega(c)),
+    horaInicio: inst?.horaInicio ?? null,
+    horaFin: inst?.horaFin ?? null,
+    estado: inst ? (inst.estado as "PROGRAMADA" | "PARCIAL" | "COMPLETADA") : "TENTATIVA",
+    urgente: inst?.urgente ?? false,
+    vuelta: Boolean(inst && inst.estado === "PROGRAMADA" && lista.some((x) => x.instalado)),
+    cliente: { nombre: cli.nombre, telefono: cli.telefono, direccion: cli.direccion, localidad: cli.localidad },
+    notas,
+    cortinas: lista,
+  }
+}
+
+export async function obtenerDatosEquipo(usuario: IUsuarioEquipo): Promise<IDatosEquipo> {
+  const desde = new Date()
+  desde.setDate(desde.getDate() - DIAS_HACIA_ATRAS)
+
+  // Comandas en curso (sin instalar) y las instaladas hace poco
+  const comandas = await prisma.comanda.findMany({
+    where: {
+      OR: [
+        { estado: { not: "INSTALADO" } },
+        { instalacion: { fecha: { gte: desde } } },
+      ],
+    },
+    include: INCLUDE_COMANDA,
+    orderBy: { numero: "desc" },
+  })
+
+  const eventos = comandas
+    .filter((c) => c.estado !== "INSTALADO" || (c.instalacion && c.instalacion.estado === "COMPLETADA"))
+    .map(evento)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.horaInicio ?? "").localeCompare(b.horaInicio ?? ""))
+
+  const resumen: IComandaResumenEquipo[] = comandas.map((c) => ({
+    id: c.id,
+    numero: c.numero,
+    cliente: c.presupuesto.cliente.nombre,
+    fechaEntrega: dia(fechaEntrega(c)),
+    estado: c.estado,
+    cortinas: cortinas(c).filter((x) => x.ancho > 0).reduce((s, x) => s + x.cantidad, 0),
+  }))
+
+  const produccion: IFichaProduccion[] = comandas
+    .filter((c) => c.estado !== "INSTALADO")
+    .map((c) => ({
+      comandaId: c.id,
+      comandaNumero: c.numero,
+      cliente: c.presupuesto.cliente.nombre,
+      fechaEntrega: dia(fechaEntrega(c)),
+      urgente: Boolean(c.instalacion?.urgente && c.instalacion.estado !== "CANCELADA"),
+      cortinas: cortinas(c),
+    }))
+    .sort((a, b) => Number(b.urgente) - Number(a.urgente) || (a.fechaEntrega ?? "").localeCompare(b.fechaEntrega ?? ""))
+
+  // Producción solo la ve quien la puede marcar (Taller y Administración)
+  return { usuario, eventos, comandas: resumen, produccion: usuario.puedeProduccion ? produccion : [] }
+}

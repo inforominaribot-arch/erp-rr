@@ -35,6 +35,8 @@ export interface IItemComandaInstalacion {
   caracteristicas?: Record<string, unknown> | null
   observaciones?: string | null
   completado: boolean
+  /** La marcó el instalador como colocada (puede quedar una parte para otra visita) */
+  instalado: boolean
 }
 
 export interface IClienteInstalacion {
@@ -66,6 +68,8 @@ export interface IInstalacion {
   estado: EstadoInstalacion
   notas: string | null
   materialesListos: boolean
+  /** Color en el calendario: rojo (urgente / adelantada) o verde (normal) */
+  urgente: boolean
   creadoEn: string
   actualizadoEn: string
   comanda: IComandaInstalacion

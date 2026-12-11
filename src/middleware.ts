@@ -44,6 +44,8 @@ export async function middleware(request: NextRequest) {
     "/api/mediciones/arquitectos-sync",
     "/api/mediciones/telas",
     "/api/cron/planillas-precios",
+    // App del celular de Taller e Instalación (autenticación propia con el token del usuario)
+    "/api/equipo/",
   ]
   const esRutaPublica = rutasPublicas.some(ruta =>
     request.nextUrl.pathname.startsWith(ruta)

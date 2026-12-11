@@ -18,6 +18,9 @@ interface Props {
   instalacionParaReprogramar?: IInstalacion | null
 }
 
+/** "AAAA-MM-DD" de una fecha guardada (las fechas de instalación y entrega se guardan a las 00:00 UTC) */
+const diaDe = (iso: string | null | undefined) => (iso ? iso.split("T")[0] : null)
+
 export function InstalacionAgendarModal({
   abierto,
   onCerrar,
@@ -37,11 +40,15 @@ export function InstalacionAgendarModal({
   const [comandaId, setComandaId] = useState<string>(
     instalacionParaReprogramar?.comandaId || comandaPreseleccionadaId || comandasPendientes[0]?.id || ""
   )
+  // Al agendar se propone la fecha tentativa de la comanda (entrega a 30 días); se puede cambiar
+  const fechaTentativa = (id: string) => diaDe(comandasPendientes.find((c) => c.id === id)?.fechaEntrega)
   const [fecha, setFecha] = useState<string>(
     instalacionParaReprogramar
       ? instalacionParaReprogramar.fecha.split("T")[0]
-      : hoyStr
+      : fechaTentativa(comandaId) || hoyStr
   )
+  // Color en el calendario: verde (normal) o rojo (urgente / adelantada)
+  const [urgente, setUrgente] = useState<boolean>(instalacionParaReprogramar?.urgente ?? false)
   const [horaInicio, setHoraInicio] = useState<string>(
     instalacionParaReprogramar?.horaInicio || "09:00"
   )
@@ -112,6 +119,7 @@ export function InstalacionAgendarModal({
           horaFin,
           instaladorIds,
           notas,
+          urgente,
         })
         if (res.success) {
           onCerrar()
@@ -126,6 +134,7 @@ export function InstalacionAgendarModal({
           horaFin,
           instaladorIds,
           notas,
+          urgente,
         })
         if (res.success) {
           onCerrar()
@@ -149,7 +158,11 @@ export function InstalacionAgendarModal({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                {esEdicion ? "Reprogramar Instalación" : "Programar Instalación en Obra"}
+                {instalacionParaReprogramar?.estado === "PARCIAL"
+                  ? "Agendar la vuelta"
+                  : esEdicion
+                  ? "Reprogramar Instalación"
+                  : "Programar Instalación en Obra"}
               </h2>
               <p className="text-xs text-slate-500">
                 Asigna fecha, franja horaria y colocadores del equipo
@@ -163,6 +176,23 @@ export function InstalacionAgendarModal({
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Vuelta: las cortinas que no se colocaron en la visita anterior */}
+        {instalacionParaReprogramar?.estado === "PARCIAL" && (
+          <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <span className="font-bold">Falta instalar:</span>
+            <ul className="mt-1 list-disc pl-4">
+              {instalacionParaReprogramar.comanda.items
+                .filter((i) => !i.instalado)
+                .map((i) => (
+                  <li key={i.id}>
+                    {i.ambiente ? `[${i.ambiente}] ` : ""}
+                    {i.descripcion}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        )}
 
         {/* Error */}
         {error && (
@@ -192,7 +222,10 @@ export function InstalacionAgendarModal({
               </label>
               <select
                 value={comandaId}
-                onChange={(e) => setComandaId(e.target.value)}
+                onChange={(e) => {
+                  setComandaId(e.target.value)
+                  setFecha(fechaTentativa(e.target.value) || hoyStr)
+                }}
                 required
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
               >
@@ -214,6 +247,11 @@ export function InstalacionAgendarModal({
                     {comandaSeleccionada.cliente.direccion || "Sin dirección"}
                     {comandaSeleccionada.cliente.localidad && `, ${comandaSeleccionada.cliente.localidad}`}
                   </div>
+                  {comandaSeleccionada.itemsListos < comandaSeleccionada.totalItems && (
+                    <div className="font-semibold text-amber-700">
+                      Ojo: en taller van {comandaSeleccionada.itemsListos} de {comandaSeleccionada.totalItems} cortinas listas o llegadas.
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -233,6 +271,33 @@ export function InstalacionAgendarModal({
                 required
                 className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
               />
+            </div>
+          </div>
+
+          {/* Color en el calendario */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Color en el calendario</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setUrgente(false)}
+                className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-2 text-xs font-bold transition-colors ${
+                  !urgente ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <span className="h-3 w-3 rounded-full bg-emerald-500" />
+                Verde · entrega normal
+              </button>
+              <button
+                type="button"
+                onClick={() => setUrgente(true)}
+                className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-2 text-xs font-bold transition-colors ${
+                  urgente ? "border-red-500 bg-red-50 text-red-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <span className="h-3 w-3 rounded-full bg-red-500" />
+                Rojo · urgente o adelantada
+              </button>
             </div>
           </div>
 

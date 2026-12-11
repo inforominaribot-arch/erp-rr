@@ -82,6 +82,15 @@ export function CalendarioAgendaView({
   const [modalBloqueoAbierto, setModalBloqueoAbierto] = useState(false)
   const [comandaPreseleccionada, setComandaPreseleccionada] = useState<string | undefined>()
   const [instalacionSeleccionada, setInstalacionSeleccionada] = useState<IInstalacion | null>(null)
+  const [instalacionReprogramar, setInstalacionReprogramar] = useState<IInstalacion | null>(null)
+  const puedeAgendar = rolUsuario !== "INSTALACION" && rolUsuario !== "TALLER"
+
+  // Comanda aprobada sin fecha confirmada: al tocarla en el calendario se agenda con su fecha tentativa
+  const abrirAgendar = (comandaId: string) => {
+    if (!puedeAgendar) return
+    setComandaPreseleccionada(comandaId)
+    setModalAgendarAbierto(true)
+  }
 
   // Navegación temporal
   const navegar = (direccion: "ant" | "sig" | "hoy") => {
@@ -201,8 +210,17 @@ export function CalendarioAgendaView({
 
     const insts = instalacionesFiltradas.filter((i) => i.fecha.split("T")[0] === fechaKey)
     const blqs = bloqueosFiltrados.filter((b) => b.fecha.split("T")[0] === fechaKey)
+    // Fechas tentativas (gris): comandas aprobadas sin agendar, en su fecha de entrega
+    const tentativas =
+      filtroEstado === "TODOS" || filtroEstado === "TENTATIVA"
+        ? comandasPendientes.filter((c) => {
+            if (c.fechaEntrega?.split("T")[0] !== fechaKey) return false
+            const q = busqueda.toLowerCase().trim()
+            return !q || c.cliente.nombre.toLowerCase().includes(q) || c.numero.toString().includes(q)
+          })
+        : []
 
-    return { insts, blqs }
+    return { insts: filtroEstado === "TENTATIVA" ? [] : insts, blqs, tentativas }
   }
 
   // Título del período según la vista
@@ -351,7 +369,9 @@ export function CalendarioAgendaView({
             className="rounded-lg border border-slate-200 bg-slate-50 py-1 px-2 text-slate-800 focus:border-indigo-500 focus:outline-hidden"
           >
             <option value="TODOS">Todos</option>
+            <option value="TENTATIVA">Tentativa (sin agendar)</option>
             <option value="PROGRAMADA">Programada</option>
+            <option value="PARCIAL">Instalada en parte</option>
             <option value="COMPLETADA">Completada</option>
             <option value="CANCELADA">Cancelada</option>
           </select>
@@ -368,6 +388,15 @@ export function CalendarioAgendaView({
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-hidden"
           />
         </div>
+      </div>
+
+      {/* Leyenda de colores */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] font-semibold text-slate-600">
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-dashed border-slate-400 bg-slate-100" />Tentativa (entrega a 30 días, sin agendar)</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />Normal</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-red-500" />Urgente / adelantada</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />Instalada en parte (falta la vuelta)</span>
+        {puedeAgendar && <span className="text-slate-400 font-normal">Tocá una tentativa para agendarla.</span>}
       </div>
 
       {/* VISTA 1: CALENDARIO MENSUAL */}
@@ -387,7 +416,7 @@ export function CalendarioAgendaView({
               {/* Grilla de celdas del mes */}
               <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
                 {diasDelMes.map(({ fecha, esMesActual }, idx) => {
-                  const { insts, blqs } = getEventosPorFecha(fecha)
+                  const { insts, blqs, tentativas } = getEventosPorFecha(fecha)
                   const fechaKey = fecha.toISOString().split("T")[0]
                   const esHoy = fechaKey === hoyStr
 
@@ -410,9 +439,9 @@ export function CalendarioAgendaView({
                         >
                           {fecha.getDate()}
                         </span>
-                        {(insts.length > 0 || blqs.length > 0) && (
+                        {(insts.length > 0 || blqs.length > 0 || tentativas.length > 0) && (
                           <span className="text-[10px] text-slate-400 font-semibold">
-                            {insts.length + blqs.length} ev.
+                            {insts.length + blqs.length + tentativas.length} ev.
                           </span>
                         )}
                       </div>
@@ -432,27 +461,32 @@ export function CalendarioAgendaView({
                         ))}
 
                         {/* Instalaciones */}
-                        {insts.map((inst) => {
-                          const colorBg =
-                            inst.estado === "COMPLETADA"
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                              : inst.estado === "CANCELADA"
-                              ? "bg-red-50 text-red-700 border-red-200 line-through opacity-60"
-                              : inst.materialesListos
-                              ? "bg-teal-50 text-teal-800 border-teal-300"
-                              : "bg-indigo-50 text-indigo-800 border-indigo-200"
+                        {insts.map((inst) => (
+                          <button
+                            key={inst.id}
+                            onClick={() => setInstalacionSeleccionada(inst)}
+                            className={`w-full text-left truncate rounded-md px-1.5 py-0.5 text-[10px] font-bold border transition-transform hover:scale-[1.02] shadow-2xs ${colorInstalacion(inst)}`}
+                          >
+                            {inst.estado === "COMPLETADA" && "✔ "}
+                            {inst.estado === "PARCIAL" && "½ "}
+                            <span className="font-mono">{inst.horaInicio || "S/H"}</span>{" "}
+                            <span>{inst.comanda.cliente.nombre}</span>
+                          </button>
+                        ))}
 
-                          return (
-                            <button
-                              key={inst.id}
-                              onClick={() => setInstalacionSeleccionada(inst)}
-                              className={`w-full text-left truncate rounded-md px-1.5 py-0.5 text-[10px] font-bold border transition-transform hover:scale-[1.02] shadow-2xs ${colorBg}`}
-                            >
-                              <span className="font-mono">{inst.horaInicio || "S/H"}</span>{" "}
-                              <span>{inst.comanda.cliente.nombre}</span>
-                            </button>
-                          )
-                        })}
+                        {/* Fechas tentativas (gris) */}
+                        {tentativas.map((c) => (
+                          <button
+                            key={c.id}
+                            onClick={() => abrirAgendar(c.id)}
+                            title={`Fecha tentativa de ${c.cliente.nombre} (${c.itemsListos}/${c.totalItems} cortinas listas)`}
+                            className={`w-full text-left truncate rounded-md border border-dashed border-slate-400 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 shadow-2xs ${
+                              puedeAgendar ? "hover:bg-slate-200 cursor-pointer" : "cursor-default"
+                            }`}
+                          >
+                            {c.cliente.nombre}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   )
@@ -488,7 +522,7 @@ export function CalendarioAgendaView({
 
               <div className="grid grid-cols-7 divide-x divide-slate-100 min-h-[400px]">
                 {diasDeLaSemana.map((dia, idx) => {
-                  const { insts, blqs } = getEventosPorFecha(dia)
+                  const { insts, blqs, tentativas } = getEventosPorFecha(dia)
                   const diaKey = dia.toISOString().split("T")[0]
                   const esHoy = diaKey === hoyStr
 
@@ -519,7 +553,7 @@ export function CalendarioAgendaView({
                         <div
                           key={inst.id}
                           onClick={() => setInstalacionSeleccionada(inst)}
-                          className="cursor-pointer rounded-xl border border-slate-200 bg-white p-2.5 hover:border-indigo-400 hover:shadow-xs transition-all space-y-1"
+                          className={`cursor-pointer rounded-xl border border-l-4 bg-white p-2.5 hover:shadow-xs transition-all space-y-1 ${bordeInstalacion(inst)}`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-mono text-[11px] font-bold text-indigo-600">
@@ -538,6 +572,24 @@ export function CalendarioAgendaView({
                             {inst.comanda.cliente.localidad || "Sin localidad"}
                           </p>
                         </div>
+                      ))}
+
+                      {/* Fechas tentativas (gris) */}
+                      {tentativas.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => abrirAgendar(c.id)}
+                          className={`w-full text-left rounded-xl border border-dashed border-slate-400 bg-slate-50 p-2.5 space-y-0.5 ${
+                            puedeAgendar ? "hover:bg-slate-100" : "cursor-default"
+                          }`}
+                        >
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Tentativa</span>
+                          <h4 className="text-xs font-bold text-slate-700 line-clamp-1">{c.cliente.nombre}</h4>
+                          <p className="text-[11px] text-slate-500">
+                            {c.itemsListos}/{c.totalItems} cortinas listas
+                          </p>
+                        </button>
                       ))}
                     </div>
                   )
@@ -645,6 +697,11 @@ export function CalendarioAgendaView({
                   materialesListos={instalacionSeleccionada.materialesListos}
                   tamano="sm"
                 />
+                {instalacionSeleccionada.urgente && (
+                  <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">
+                    Urgente
+                  </span>
+                )}
               </div>
 
               <button
@@ -715,6 +772,7 @@ export function CalendarioAgendaView({
                       className="flex justify-between items-center bg-slate-50 px-2 py-1 rounded-md text-[11px]"
                     >
                       <span className="font-medium text-slate-800">
+                        {item.instalado && "✔ "}
                         {item.ambiente ? `[${item.ambiente}] ` : ""}
                         {item.descripcion}
                       </span>
@@ -736,6 +794,19 @@ export function CalendarioAgendaView({
                 Ver Ficha Completa / Hoja A4
               </Link>
 
+              {puedeAgendar && instalacionSeleccionada.estado === "PARCIAL" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInstalacionReprogramar(instalacionSeleccionada)
+                    setInstalacionSeleccionada(null)
+                  }}
+                  className="rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-600 shadow-xs"
+                >
+                  Agendar la vuelta
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setInstalacionSeleccionada(null)}
@@ -748,15 +819,31 @@ export function CalendarioAgendaView({
         </div>
       )}
 
-      {/* Modal para agendar nueva instalación */}
-      <InstalacionAgendarModal
-        abierto={modalAgendarAbierto}
-        onCerrar={() => setModalAgendarAbierto(false)}
-        comandasPendientes={comandasPendientes}
-        instaladores={instaladores}
-        bloqueos={bloqueos}
-        comandaPreseleccionadaId={comandaPreseleccionada}
-      />
+      {/* Modal para agendar nueva instalación (key: arranca de cero con la comanda elegida) */}
+      {modalAgendarAbierto && (
+        <InstalacionAgendarModal
+          key={comandaPreseleccionada ?? "nueva"}
+          abierto={modalAgendarAbierto}
+          onCerrar={() => setModalAgendarAbierto(false)}
+          comandasPendientes={comandasPendientes}
+          instaladores={instaladores}
+          bloqueos={bloqueos}
+          comandaPreseleccionadaId={comandaPreseleccionada}
+        />
+      )}
+
+      {/* Agendar la vuelta de una instalación hecha en parte */}
+      {instalacionReprogramar && (
+        <InstalacionAgendarModal
+          key={instalacionReprogramar.id}
+          abierto
+          onCerrar={() => setInstalacionReprogramar(null)}
+          comandasPendientes={[]}
+          instaladores={instaladores}
+          bloqueos={bloqueos}
+          instalacionParaReprogramar={instalacionReprogramar}
+        />
+      )}
 
       {/* Modal para registrar bloqueos de horario / indisponibilidades */}
       <BloqueoAgendaModal
@@ -768,4 +855,18 @@ export function CalendarioAgendaView({
       />
     </div>
   )
+}
+
+/** Color del evento: verde normal, rojo urgente, ámbar instalada en parte */
+function colorInstalacion(inst: IInstalacion): string {
+  if (inst.estado === "CANCELADA") return "bg-red-50 text-red-700 border-red-200 line-through opacity-60"
+  if (inst.estado === "PARCIAL") return "bg-amber-50 text-amber-900 border-amber-400"
+  if (inst.estado === "COMPLETADA") return "bg-emerald-50 text-emerald-700 border-emerald-300 opacity-75"
+  return inst.urgente ? "bg-red-100 text-red-800 border-red-400" : "bg-emerald-100 text-emerald-800 border-emerald-400"
+}
+
+function bordeInstalacion(inst: IInstalacion): string {
+  if (inst.estado === "PARCIAL") return "border-slate-200 border-l-amber-400"
+  if (inst.estado === "CANCELADA") return "border-slate-200 border-l-slate-300 opacity-60"
+  return inst.urgente ? "border-slate-200 border-l-red-500" : "border-slate-200 border-l-emerald-500"
 }

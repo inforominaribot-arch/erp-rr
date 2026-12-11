@@ -83,12 +83,12 @@ export function InstalacionesView({
             {panelPendientesVisible ? (
               <>
                 <PanelRightClose className="h-4 w-4 text-slate-400" />
-                Ocultar Comandas Listas ({comandasPendientes.length})
+                Ocultar Comandas por Agendar ({comandasPendientes.length})
               </>
             ) : (
               <>
                 <PanelRightOpen className="h-4 w-4 text-slate-400" />
-                Ver Comandas Listas ({comandasPendientes.length})
+                Ver Comandas por Agendar ({comandasPendientes.length})
               </>
             )}
           </button>
@@ -128,7 +128,9 @@ export function InstalacionesView({
       </div>
 
       {/* Modal para agendar */}
+      {modalAgendarAbierto && (
       <InstalacionAgendarModal
+        key={comandaPreseleccionada ?? "nueva"}
         abierto={modalAgendarAbierto}
         onCerrar={() => setModalAgendarAbierto(false)}
         comandasPendientes={comandasPendientes}
@@ -136,6 +138,7 @@ export function InstalacionesView({
         bloqueos={bloqueos}
         comandaPreseleccionadaId={comandaPreseleccionada}
       />
+      )}
     </div>
   )
 }

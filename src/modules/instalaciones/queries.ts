@@ -4,6 +4,7 @@
 import { cantidadDeCortinas } from "@/modules/mediciones/lib/cortinas-fisicas"
 import type { ICaracteristicasItem } from "@/modules/mediciones/types"
 import { prisma } from "@/lib/prisma"
+import { fechaEntregaDesdeAceptacion } from "@/modules/comandas/lib/fecha-entrega"
 import type { Prisma, ItemComanda } from "@prisma/client"
 import type {
   IInstalacion,
@@ -52,6 +53,7 @@ function serializarItemsComanda(items: ItemComanda[]) {
     caracteristicas: (item.caracteristicas as Record<string, unknown>) || null,
     observaciones: item.observaciones,
     completado: item.completado,
+    instalado: item.instalado,
   }))
 }
 
@@ -66,6 +68,7 @@ function serializarInstalacion(inst: InstalacionConRelaciones): IInstalacion {
     estado: inst.estado,
     notas: inst.notas,
     materialesListos: inst.materialesListos,
+    urgente: inst.urgente,
     creadoEn: inst.creadoEn.toISOString(),
     actualizadoEn: inst.actualizadoEn.toISOString(),
     comanda: {
@@ -242,9 +245,7 @@ export async function obtenerComandasPendientesAgendar(): Promise<IComandaPendie
   try {
     const comandas = await prisma.comanda.findMany({
       where: {
-        estado: {
-          in: ["LISTO_PARA_INSTALAR", "EN_PRODUCCION"],
-        },
+        estado: { not: "INSTALADO" },
         OR: [
           { instalacion: null },
           {
@@ -262,7 +263,7 @@ export async function obtenerComandasPendientesAgendar(): Promise<IComandaPendie
         },
         items: true,
       },
-      orderBy: [{ estado: "desc" }, { creadoEn: "asc" }],
+      orderBy: [{ fechaEntrega: "asc" }, { creadoEn: "asc" }],
     })
 
     return comandas.map((comanda) => {
@@ -272,7 +273,11 @@ export async function obtenerComandasPendientesAgendar(): Promise<IComandaPendie
         numero: comanda.numero,
         estado: comanda.estado,
         notas: comanda.notas,
-        fechaEntrega: comanda.fechaEntrega ? comanda.fechaEntrega.toISOString() : null,
+        // Sin fecha cargada: la estimada (30 días desde que se aceptó el presupuesto)
+        fechaEntrega: (
+          comanda.fechaEntrega ??
+          fechaEntregaDesdeAceptacion(comanda.presupuesto.fechaAceptacion ?? comanda.creadoEn)
+        ).toISOString(),
         cliente: {
           id: comanda.presupuesto.cliente.id,
           nombre: comanda.presupuesto.cliente.nombre,

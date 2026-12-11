@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "build:mobile": "vite build --config vite.config.mobile.mjs && npx cap sync android",
+    "dev:equipo": "vite --config vite.config.equipo.mjs",
+    "build:equipo": "vite build --config vite.config.equipo.mjs && cd app-equipo && npx cap sync android",
     "start": "next start",
     "lint": "eslint"
   },

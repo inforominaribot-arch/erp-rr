@@ -1,0 +1,13 @@
+{
+  "appId": "com.rominaribot.equipo",
+  "appName": "RR Equipo",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

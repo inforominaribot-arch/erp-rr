@@ -169,11 +169,15 @@ export async function asegurarPedidosItems(tx: Tx, itemIds: string[]): Promise<v
  * y el estado automático de la comanda:
  *  - todo listo → LISTO_PARA_INSTALAR
  *  - taller listo pero falta recibir de proveedor → ESPERANDO_PROVEEDOR
+ * Cuando pasa a LISTO_PARA_INSTALAR deja un aviso en la campana del ERP para que Administración agende.
  */
 export async function recalcularEstadoComanda(tx: Tx, comandaId: string) {
   const comanda = await tx.comanda.findUnique({
     where: { id: comandaId },
-    include: { items: { include: { pedidos: true } } },
+    include: {
+      items: { include: { pedidos: true } },
+      presupuesto: { select: { cliente: { select: { id: true, nombre: true } } } },
+    },
   })
   if (!comanda) return null
 
@@ -198,6 +202,16 @@ export async function recalcularEstadoComanda(tx: Tx, comandaId: string) {
 
   if (estado !== comanda.estado) {
     await tx.comanda.update({ where: { id: comandaId }, data: { estado } })
+    if (estado === "LISTO_PARA_INSTALAR") {
+      const cliente = comanda.presupuesto.cliente
+      await tx.notificacionTablet.create({
+        data: {
+          tipo: "COMANDA_LISTA",
+          mensaje: `${cliente.nombre}: listo para instalar (comanda #${comanda.numero})`,
+          clienteId: cliente.id,
+        },
+      })
+    }
   }
   return estado
 }

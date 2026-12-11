@@ -74,6 +74,8 @@ enum EstadoPedidoProveedor {
 
 enum EstadoInstalacion {
   PROGRAMADA
+  // Se instalaron algunas cortinas: Administración agenda la vuelta por las que faltan
+  PARCIAL
   COMPLETADA
   CANCELADA
 }
@@ -308,6 +310,9 @@ model ItemComanda {
   caracteristicas    Json?
   observaciones      String?
   completado         Boolean         @default(false)
+  // La marca el instalador desde la app del celular (puede quedar una parte para otra visita)
+  instalado          Boolean         @default(false)
+  instaladoEn        DateTime?       @map("instalado_en")
   // Vínculo con la cortina medida (para reflejar cambios de medición)
   itemMedicionId     String?         @map("item_medicion_id")
   // Aviso para administración cuando la medición cambia después de generar la comanda
@@ -604,6 +609,8 @@ model Instalacion {
   estado           EstadoInstalacion @default(PROGRAMADA)
   notas            String?
   materialesListos Boolean           @default(false) @map("materiales_listos")
+  // Color en el calendario: rojo (urgente o adelantada) / verde (entrega normal)
+  urgente          Boolean           @default(false)
   creadoEn         DateTime          @default(now()) @map("creado_en")
   actualizadoEn    DateTime          @updatedAt @map("actualizado_en")
 

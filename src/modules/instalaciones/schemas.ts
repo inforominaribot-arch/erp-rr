@@ -22,6 +22,8 @@ export const agendarInstalacionSchema = z.object({
     .array(z.string().uuid({ message: "ID de instalador inválido" }))
     .min(1, { message: "Debe asignar al menos un instalador" }),
   notas: z.string().max(1000, { message: "Las notas no pueden superar 1000 caracteres" }).optional().nullable(),
+  // Color en el calendario: rojo (urgente / adelantada) o verde (normal)
+  urgente: z.boolean().optional(),
 })
 
 export const reprogramarInstalacionSchema = z.object({
@@ -41,6 +43,8 @@ export const reprogramarInstalacionSchema = z.object({
     .array(z.string().uuid({ message: "ID de instalador inválido" }))
     .min(1, { message: "Debe asignar al menos un instalador" }),
   notas: z.string().max(1000, { message: "Las notas no pueden superar 1000 caracteres" }).optional().nullable(),
+  // Color en el calendario: rojo (urgente / adelantada) o verde (normal)
+  urgente: z.boolean().optional(),
 })
 
 export const bloqueoAgendaSchema = z.object({

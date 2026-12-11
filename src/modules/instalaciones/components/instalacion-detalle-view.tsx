@@ -156,14 +156,14 @@ export function InstalacionDetalleView({
           </div>
 
           {/* Acciones de gestión */}
-          {instalacion.estado === "PROGRAMADA" && (
+          {(instalacion.estado === "PROGRAMADA" || instalacion.estado === "PARCIAL") && (
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setModalReprogramar(true)}
                 className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
               >
                 <Edit className="h-3.5 w-3.5" />
-                Reprogramar
+                {instalacion.estado === "PARCIAL" ? "Agendar la vuelta" : "Reprogramar"}
               </button>
               <button
                 onClick={handleCancelar}
@@ -280,7 +280,7 @@ export function InstalacionDetalleView({
             </div>
 
             {/* Botón de Cierre de Obra */}
-            {instalacion.estado === "PROGRAMADA" && (
+            {(instalacion.estado === "PROGRAMADA" || instalacion.estado === "PARCIAL") && (
               <button
                 onClick={() => setModalCompletar(true)}
                 className="w-full flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 p-4 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 transition-colors"

@@ -12,6 +12,10 @@ export type TipoAvisoTablet =
   | "ARQUITECTO_NUEVO"
   | "ARQUITECTO_EDITADO"
   | "ARQUITECTO_BORRADO"
+  // Desde la app del celular (taller e instalación)
+  | "COMANDA_LISTA"
+  | "INSTALACION_PARCIAL"
+  | "INSTALACION_COMPLETA"
 
 export interface IAvisoTablet {
   tipo: TipoAvisoTablet

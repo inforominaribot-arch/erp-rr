@@ -87,7 +87,7 @@ export async function agendarInstalacion(
       return { success: false, error: val.error.issues?.[0]?.message || val.error.message || "Datos inválidos" }
     }
 
-    const { comandaId, fecha, horaInicio, horaFin, instaladorIds, notas } = val.data
+    const { comandaId, fecha, horaInicio, horaFin, instaladorIds, notas, urgente } = val.data
     const fechaObj = new Date(fecha)
 
     // Validar conflicto con bloqueos de horario
@@ -139,6 +139,7 @@ export async function agendarInstalacion(
           horaFin: horaFin || null,
           notas: notas || null,
           estado: "PROGRAMADA",
+          urgente: urgente ?? false,
           materialesListos: false,
           instaladores: {
             create: instaladorIds.map((uId) => ({
@@ -179,7 +180,7 @@ export async function reprogramarInstalacion(
       return { success: false, error: val.error.issues?.[0]?.message || val.error.message || "Datos inválidos" }
     }
 
-    const { id, fecha, horaInicio, horaFin, instaladorIds, notas } = val.data
+    const { id, fecha, horaInicio, horaFin, instaladorIds, notas, urgente } = val.data
     const fechaObj = new Date(fecha)
 
     // Validar conflicto con bloqueos de agenda
@@ -223,6 +224,7 @@ export async function reprogramarInstalacion(
           horaFin: horaFin || null,
           notas: notas || null,
           estado: "PROGRAMADA",
+          ...(urgente !== undefined ? { urgente } : {}),
         },
       })
     })
@@ -328,7 +330,11 @@ export async function completarInstalacion(
         },
       })
 
-      // 2. Comanda -> INSTALADO
+      // 2. Comanda -> INSTALADO (y todas sus cortinas instaladas, como si las marcara el instalador)
+      await tx.itemComanda.updateMany({
+        where: { comandaId, instalado: false },
+        data: { instalado: true, instaladoEn: new Date() },
+      })
       await tx.comanda.update({
         where: { id: comandaId },
         data: { estado: "INSTALADO" },

@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* App para gente grande: letra base de 18px y botones grandes */
+html {
+  font-size: 18px;
+}
+
+body {
+  margin: 0;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+input, select, textarea {
+  font-size: 18px !important;
+}
+
+/* Comanda de trabajo del ERP dentro del celular: sin la barra de imprimir y con la letra un poco más grande */
+.comanda-movil .no-print { display: none !important; }
+.comanda-movil .comanda-hoja { padding: 10px !important; border-width: 0 !important; box-shadow: none !important; }
+.comanda-movil .text-\[10px\] { font-size: 12px !important; }
+.comanda-movil .text-\[11px\] { font-size: 13px !important; }
+.comanda-movil .text-xs { font-size: 14px !important; }
+.comanda-movil .text-sm { font-size: 16px !important; }
+.comanda-movil .text-base { font-size: 18px !important; }

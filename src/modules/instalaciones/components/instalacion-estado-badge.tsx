@@ -3,7 +3,7 @@
 
 import { cn } from "@/lib/utils"
 import type { EstadoInstalacion } from "@/types"
-import { CheckCircle2, Clock, XCircle, PackageCheck } from "lucide-react"
+import { CheckCircle2, Clock, XCircle, PackageCheck, CircleDashed } from "lucide-react"
 
 interface Props {
   estado: EstadoInstalacion
@@ -33,6 +33,21 @@ export function InstalacionEstadoBadge({
       >
         <CheckCircle2 className={tamanoIcono} />
         Completada
+      </span>
+    )
+  }
+
+  if (estado === "PARCIAL") {
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 font-medium rounded-full bg-amber-50 text-amber-800 border border-amber-300",
+          padding,
+          className
+        )}
+      >
+        <CircleDashed className={tamanoIcono} />
+        Instalada en parte
       </span>
     )
   }
