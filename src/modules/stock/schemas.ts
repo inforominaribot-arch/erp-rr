@@ -67,7 +67,23 @@ export const movimientoManualSchema = z.object({
 export type MovimientoManualInput = z.infer<typeof movimientoManualSchema>
 
 export const itemRemitoSchema = z.object({
-  productoId: z.string().uuid("Producto requerido"),
+  /** Insumo que ya está en Stock… */
+  productoId: z.string().uuid("Producto requerido").optional().nullable(),
+  /** …o uno nuevo que se crea al confirmar el remito (ej: una tela que todavía no estaba cargada) */
+  nuevoInsumo: z
+    .object({
+      nombre: z.string().trim().min(2, "Poné el nombre del insumo nuevo").max(120),
+      codigo: z
+        .string()
+        .trim()
+        .max(50)
+        .optional()
+        .nullable()
+        .transform((v) => (v ? v.toUpperCase() : null)),
+      unidadMedida: z.enum(["unidad", "metro", "metro2", "kg"]),
+    })
+    .optional()
+    .nullable(),
   cantidad: z.coerce
     .number()
     .min(0.01, "La cantidad debe ser mayor a 0"),
@@ -76,6 +92,8 @@ export const itemRemitoSchema = z.object({
     .min(0, "El costo unitario no puede ser negativo")
     .optional()
     .nullable(),
+}).refine((it) => !!it.productoId || !!it.nuevoInsumo, {
+  message: "Elegí un insumo o cargá uno nuevo en cada renglón",
 })
 
 export const ingresoRemitoSchema = z.object({

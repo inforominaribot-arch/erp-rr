@@ -33,10 +33,14 @@ export function ComandaImprimible({
     ? new Date(comanda.fechaEntrega).toLocaleDateString("es-AR")
     : "A coordinar"
 
+  // Ítems sin medida (tapizados, respaldos y otros trabajos): van al final, con un recuadro para dibujar a mano
+  const itemsCortinas = comanda.items.filter((i) => Number(i.ancho) > 0)
+  const itemsOtros = comanda.items.filter((i) => !(Number(i.ancho) > 0))
+
   // Cortinas reales (paños / tramos de cada abertura), no la cantidad de aberturas
-  const totalItems = contarCortinas(comanda.items)
-  const totalFabricar = contarCortinas(comanda.items.filter((i) => i.tipo === "FABRICAR"))
-  const totalProveedor = contarCortinas(comanda.items.filter((i) => i.tipo === "PEDIR_PROVEEDOR"))
+  const totalItems = contarCortinas(itemsCortinas)
+  const totalFabricar = contarCortinas(itemsCortinas.filter((i) => i.tipo === "FABRICAR"))
+  const totalProveedor = contarCortinas(itemsCortinas.filter((i) => i.tipo === "PEDIR_PROVEEDOR"))
 
   return (
     <div className="w-full space-y-4">
@@ -192,7 +196,7 @@ export function ComandaImprimible({
 
             {/* Agrupadas por Ambiente */}
             {(() => {
-              const porAmbiente = comanda.items.reduce<Record<string, IItemComanda[]>>((acc, it) => {
+              const porAmbiente = itemsCortinas.reduce<Record<string, IItemComanda[]>>((acc, it) => {
                 const amb = it.ambiente || "General"
                 if (!acc[amb]) acc[amb] = []
                 acc[amb].push(it)
@@ -449,6 +453,39 @@ export function ComandaImprimible({
                 </div>
               ))
             })()}
+          </div>
+        )}
+
+        {/* ── TAPIZADOS, RESPALDOS Y OTROS TRABAJOS: al final, con descripción y recuadro para dibujar ── */}
+        {itemsOtros.length > 0 && (
+          <div className="mt-5 space-y-3">
+            <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1">
+              <h2 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                Tapizados y otros trabajos ({itemsOtros.length})
+              </h2>
+            </div>
+            {itemsOtros.map((it, idx) => (
+              <div
+                key={it.id}
+                className="comanda-tarjeta break-inside-avoid border-2 border-slate-900 rounded-xl p-3.5 bg-white"
+              >
+                {it.ambiente && it.ambiente !== "General" && (
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-700">{it.ambiente}</p>
+                )}
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-extrabold text-slate-950 text-sm whitespace-pre-line">
+                    {idx + 1}. {it.descripcion}
+                  </span>
+                  <span className="shrink-0 text-[11px] font-black text-slate-900">Cant: {it.cantidad}</span>
+                </div>
+                {it.observaciones && <p className="mt-1 text-xs text-slate-900">{it.observaciones}</p>}
+                <div className="mt-2.5 rounded-lg border-2 border-dashed border-slate-500" style={{ height: "7cm" }}>
+                  <span className="block px-2 pt-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    Dibujo
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 

@@ -20,6 +20,16 @@ import {
 } from "lucide-react"
 import type { IProducto } from "../types"
 import { registrarIngresoRemito, analizarFotoRemitoIA } from "../actions"
+import {
+  buscarInsumoRemito,
+  codigoInsumoRemito,
+  nombreInsumoRemito,
+  unidadInsumoRemito,
+} from "../lib/insumo-desde-remito"
+
+/** Valor del selector para "crear un insumo nuevo con este renglón" */
+const NUEVO = "__nuevo__"
+type Unidad = "unidad" | "metro" | "metro2" | "kg"
 
 interface RemitoIngresoModalProps {
   abierto: boolean
@@ -32,9 +42,15 @@ interface RemitoIngresoModalProps {
 
 interface FilaItemRemito {
   idTemporal: string
+  /** Id del insumo, NUEVO para crearlo al confirmar, o "" si falta elegir */
   productoId: string
   cantidad: string
   costoUnitario: string
+  /** Texto leído en el remito (para que se vea qué renglón es) */
+  descripcionRemito?: string
+  nuevoNombre?: string
+  nuevoCodigo?: string | null
+  nuevaUnidad?: Unidad
 }
 
 export function RemitoIngresoModal({
@@ -58,7 +74,7 @@ export function RemitoIngresoModal({
   const [items, setItems] = useState<FilaItemRemito[]>([
     {
       idTemporal: "item-1",
-      productoId: productos[0]?.id || "",
+      productoId: "",
       cantidad: "1",
       costoUnitario: "",
     },
@@ -112,37 +128,32 @@ export function RemitoIngresoModal({
       // Procesar items extraídos
       if (datos.items && datos.items.length > 0) {
         const nuevasFilas: FilaItemRemito[] = datos.items.map((it, idx) => {
-          let matchedProdId = it.productoId || ""
-
-          // Fallback matching por texto si no vino el ID directo
-          if (!matchedProdId && it.descripcionRemito) {
-            const descLower = it.descripcionRemito.toLowerCase()
-            const match = productos.find(
-              (p) =>
-                descLower.includes(p.nombre.toLowerCase()) ||
-                (p.codigo && descLower.includes(p.codigo.toLowerCase()))
-            )
-            if (match) matchedProdId = match.id
-          }
-
-          if (!matchedProdId && productos.length > 0) {
-            matchedProdId = productos[0].id
-          }
-
+          // Se busca el insumo por código de artículo + color, o por nombre. Si no está en Stock,
+          // el renglón queda como "insumo nuevo" con el nombre del remito (nunca se asigna a otro insumo).
+          const existente = buscarInsumoRemito(it, productos)
           return {
             idTemporal: `ia-${idx}-${Date.now()}`,
-            productoId: matchedProdId,
+            productoId: existente ? existente.id : NUEVO,
             cantidad: String(it.cantidad || 1),
             costoUnitario:
               it.costoUnitario !== undefined && it.costoUnitario !== null
                 ? String(it.costoUnitario)
                 : "",
+            descripcionRemito: it.descripcionRemito,
+            nuevoNombre: nombreInsumoRemito(it),
+            nuevoCodigo: codigoInsumoRemito(it),
+            nuevaUnidad: unidadInsumoRemito(it),
           }
         })
 
         setItems(nuevasFilas)
+        const nuevos = nuevasFilas.filter((f) => f.productoId === NUEVO).length
         setAvisoIA(
-          `¡Remito analizado con éxito! Se detectaron ${datos.items.length} ítems. Por favor verificá que coincidan con la mercadería física antes de confirmar.`
+          `¡Remito analizado con éxito! Se detectaron ${datos.items.length} ítems` +
+            (nuevos > 0
+              ? `: ${nuevos} no están en Stock y se van a crear como insumos nuevos (revisá el nombre).`
+              : ".") +
+            " Verificá que coincidan con la mercadería física antes de confirmar."
         )
       } else {
         setAvisoIA(
@@ -162,7 +173,7 @@ export function RemitoIngresoModal({
       ...prev,
       {
         idTemporal: `item-${Date.now()}`,
-        productoId: productos[0]?.id || "",
+        productoId: "",
         cantidad: "1",
         costoUnitario: "",
       },
@@ -207,6 +218,14 @@ export function RemitoIngresoModal({
     }
 
     for (const it of items) {
+      if (!it.productoId) {
+        setErrorGlobal("Elegí el insumo de cada renglón (o \"Nuevo insumo\" si todavía no está en Stock).")
+        return
+      }
+      if (it.productoId === NUEVO && (it.nuevoNombre ?? "").trim().length < 2) {
+        setErrorGlobal("Poné el nombre de cada insumo nuevo.")
+        return
+      }
       const cant = Number(it.cantidad)
       if (isNaN(cant) || cant <= 0) {
         setErrorGlobal("Todas las cantidades deben ser números positivos mayores a 0.")
@@ -225,7 +244,15 @@ export function RemitoIngresoModal({
         fotoRemitoUrl: fotoRemito,
         observaciones: observaciones.trim() || null,
         items: items.map((it) => ({
-          productoId: it.productoId,
+          productoId: it.productoId === NUEVO ? null : it.productoId,
+          nuevoInsumo:
+            it.productoId === NUEVO
+              ? {
+                  nombre: (it.nuevoNombre ?? "").trim(),
+                  codigo: it.nuevoCodigo || null,
+                  unidadMedida: it.nuevaUnidad ?? "unidad",
+                }
+              : null,
           cantidad: Number(it.cantidad),
           costoUnitario:
             puedeVerCostos && it.costoUnitario && Number(it.costoUnitario) >= 0
@@ -496,8 +523,12 @@ export function RemitoIngresoModal({
                                 e.target.value
                               )
                             }
-                            className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                            className={`w-full rounded-md border px-2.5 py-1.5 text-xs bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 ${
+                              it.productoId ? "border-slate-200" : "border-rose-300"
+                            }`}
                           >
+                            <option value="">— Elegí el insumo —</option>
+                            <option value={NUEVO}>＋ Nuevo insumo (no está en Stock)</option>
                             {productos.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.codigo ? `[${p.codigo}] ` : ""}
@@ -506,6 +537,34 @@ export function RemitoIngresoModal({
                               </option>
                             ))}
                           </select>
+                          {it.descripcionRemito && (
+                            <p className="mt-1 text-[10px] text-slate-400">Remito: {it.descripcionRemito}</p>
+                          )}
+                          {it.productoId === NUEVO && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md bg-amber-50 p-1.5">
+                              <span className="text-[10px] font-bold uppercase text-amber-700">Insumo nuevo</span>
+                              <input
+                                type="text"
+                                value={it.nuevoNombre ?? ""}
+                                onChange={(e) => handleActualizarFila(it.idTemporal, "nuevoNombre", e.target.value)}
+                                placeholder="Nombre del insumo (ej. Brighton Natural)"
+                                className="order-first w-full rounded border border-amber-200 bg-white px-2 py-1 text-xs"
+                              />
+                              <select
+                                value={it.nuevaUnidad ?? "unidad"}
+                                onChange={(e) => handleActualizarFila(it.idTemporal, "nuevaUnidad", e.target.value)}
+                                className="rounded border border-amber-200 bg-white px-1.5 py-1 text-xs"
+                              >
+                                <option value="metro">metro</option>
+                                <option value="metro2">metro²</option>
+                                <option value="unidad">unidad</option>
+                                <option value="kg">kg</option>
+                              </select>
+                              {it.nuevoCodigo && (
+                                <span className="text-[10px] text-slate-500">Código {it.nuevoCodigo}</span>
+                              )}
+                            </div>
+                          )}
                         </td>
 
                         {/* Cantidad recibida */}
@@ -530,7 +589,7 @@ export function RemitoIngresoModal({
 
                         {/* Unidad de medida etiqueta */}
                         <td className="p-2 text-center text-slate-500 font-mono text-[11px]">
-                          {prodSeleccionado?.unidadMedida || "unidad"}
+                          {it.productoId === NUEVO ? it.nuevaUnidad ?? "unidad" : prodSeleccionado?.unidadMedida || "—"}
                         </td>
 
                         {/* Costo Unitario si es Admin */}

@@ -229,7 +229,7 @@ export async function eliminarProducto(id: string): Promise<ActionResponse<{ bor
 
 export async function registrarIngresoRemito(
   input: IngresoRemitoInput
-): Promise<ActionResponse<{ movimientosCreados: number }>> {
+): Promise<ActionResponse<{ movimientosCreados: number; insumosCreados: number }>> {
   try {
     const auth = await tienePermisoModuloStock("ingreso_remito")
     if (!auth.permitido) {
@@ -238,13 +238,32 @@ export async function registrarIngresoRemito(
 
     const validado = ingresoRemitoSchema.parse(input)
 
+    let insumosCreados = 0
     const resultado = await prisma.$transaction(async (tx) => {
       let count = 0
 
       for (const item of validado.items) {
-        const prod = await tx.producto.findUnique({
-          where: { id: item.productoId },
-        })
+        let prod = item.productoId ? await tx.producto.findUnique({ where: { id: item.productoId } }) : null
+
+        // Insumo nuevo desde el remito: si ya existe (mismo código, o mismo nombre) se usa ese; si no, se crea
+        if (!prod && item.nuevoInsumo) {
+          const n = item.nuevoInsumo
+          prod =
+            (n.codigo ? await tx.producto.findUnique({ where: { codigo: n.codigo } }) : null) ??
+            (await tx.producto.findFirst({ where: { nombre: { equals: n.nombre, mode: "insensitive" } } }))
+          if (prod && !prod.activo) prod = await tx.producto.update({ where: { id: prod.id }, data: { activo: true } })
+          if (!prod) {
+            prod = await tx.producto.create({
+              data: {
+                nombre: n.nombre,
+                codigo: n.codigo,
+                unidadMedida: n.unidadMedida,
+                descripcion: `Creado desde el remito Nº ${validado.numeroRemito} (${validado.proveedorNombre})`,
+              },
+            })
+            insumosCreados++
+          }
+        }
 
         if (!prod) {
           throw new Error(`Insumo no encontrado (ID: ${item.productoId})`)
@@ -300,7 +319,7 @@ export async function registrarIngresoRemito(
 
     return {
       success: true,
-      data: { movimientosCreados: resultado },
+      data: { movimientosCreados: resultado, insumosCreados },
     }
   } catch (error: any) {
     console.error("Error al registrar ingreso de remito:", error)

@@ -15,6 +15,8 @@ export type SubtipoToldo = (typeof SUBTIPOS_TOLDO)[number]["subtipo"]
 export const COLORES_PERFILERIA_TOLDO = ["Blanco", "Negro"] as const
 export const CANOS_TOLDO = ["70", "80"] as const
 export const BARRAS_FRENTE_TOLDO = ["TP1", "TP2"] as const
+/** Solo tela: también "Nada" (sin sistema: solo tela y spaghetti) */
+export const BARRAS_FRENTE_SOLO_TELA = ["TP1", "TP2", "Nada"] as const
 /** Largo de los brazos del TP2 (m) */
 export const BRAZOS_TP2 = ["0,8", "1", "1,2", "1,4", "1,6", "1,8"] as const
 export const TIPOS_PROYECCION = ["Punta a Punta", "Barra Cuadra"] as const
@@ -51,7 +53,7 @@ export const TIPOS_TELA_CRISTAL = ["Cristal"] as const
 
 export type ColorPerfileriaToldo = (typeof COLORES_PERFILERIA_TOLDO)[number]
 export type CanoToldo = (typeof CANOS_TOLDO)[number]
-export type BarraFrenteToldo = (typeof BARRAS_FRENTE_TOLDO)[number]
+export type BarraFrenteToldo = (typeof BARRAS_FRENTE_SOLO_TELA)[number]
 export type BrazoTP2 = (typeof BRAZOS_TP2)[number]
 export type TipoProyeccion = (typeof TIPOS_PROYECCION)[number]
 export type OrigenBrazoProyeccion = (typeof ORIGENES_BRAZO_PROYECCION)[number]
@@ -364,7 +366,6 @@ export function descripcionMotorToldo(t: Partial<IToldoConfig> | null | undefine
 /** Accesorios que se agregan solos (no se preguntan): tapas según la barra frente. */
 export function accesoriosAutomaticosToldo(t: Partial<IToldoConfig> | null | undefined): string[] {
   if (!t || t.subtipo !== "VERTICAL") return []
-  if (t.soloTela) return t.barraFrente === "TP1" && t.tensor ? ["Tapa TP1 con pasa cable"] : []
   if (t.barraFrente === "TP1") return [t.tensor ? "Tapa TP1 con pasa cable" : "Tapa TP1 simple"]
   if (t.barraFrente === "TP2") return ["Tapa Frente"]
   return []
@@ -386,7 +387,7 @@ export function limpiarToldo(t: Partial<IToldoConfig>): Partial<IToldoConfig> {
     colorPerfileria: t.colorPerfileria,
     cano: t.cano,
     ...(vertical
-      ? { barraFrente: t.barraFrente }
+      ? { barraFrente: t.barraFrente === "Nada" ? undefined : t.barraFrente }
       : { tipoProyeccion: t.tipoProyeccion, origenBrazo: t.origenBrazo, brazoProyeccion: t.origenBrazo ? t.brazoProyeccion : undefined }),
     pollerita: t.pollerita ?? false,
     ...(tp1 ? { tensor: t.tensor, brazoCaputa: t.brazoCaputa, sujecionPiso: t.sujecionPiso ?? 0 } : {}),
@@ -438,11 +439,13 @@ function telaValida(t: Partial<IToldoConfig>): Partial<IToldoConfig> {
 function limpiarSoloTela(t: Partial<IToldoConfig>): Partial<IToldoConfig> {
   const vertical = t.subtipo === "VERTICAL"
   const tp1 = vertical && t.barraFrente === "TP1"
+  const tp2 = vertical && t.barraFrente === "TP2"
   return sinVacios({
     subtipo: t.subtipo,
     soloTela: true,
     ...(vertical ? { barraFrente: t.barraFrente } : {}),
     ...(tp1 ? { tensor: t.tensor, sujecionPiso: t.sujecionPiso ?? 0 } : {}),
+    ...(tp2 ? { brazos: t.brazos } : {}),
     pollerita: t.pollerita ?? false,
     cubreToldo: false,
     ...telaValida(t),
@@ -469,8 +472,9 @@ export function validarToldo(t: Partial<IToldoConfig> | null | undefined, ancho:
   if (t.soloTela) {
     if (!(ancho > 0)) return "Ingresá el ancho del toldo."
     if (!(alto > 0)) return "Ingresá el largo del toldo."
-    if (vertical && !t.barraFrente) return "Elegí la barra frente (TP1 o TP2)."
+    if (vertical && !t.barraFrente) return "Elegí la barra frente (TP1, TP2 o Nada)."
     if (vertical && t.barraFrente === "TP1" && t.tensor === undefined) return "Elegí si va con tensor o sin tensor."
+    if (vertical && t.barraFrente === "TP2" && !t.brazos) return "Elegí el largo de los brazos del TP2."
     return validarTela(t)
   }
   if (!t.colorPerfileria) return "Elegí el color de perfilería e insumos."
@@ -478,7 +482,7 @@ export function validarToldo(t: Partial<IToldoConfig> | null | undefined, ancho:
   if (!(ancho > 0)) return "Ingresá el ancho del toldo."
   if (!(alto > 0)) return vertical ? "Ingresá el alto del toldo." : "Ingresá la proyección del toldo."
   if (vertical) {
-    if (!t.barraFrente) return "Elegí la barra frente (TP1 o TP2)."
+    if (!t.barraFrente || t.barraFrente === "Nada") return "Elegí la barra frente (TP1 o TP2)."
     if (t.barraFrente === "TP1") {
       if (t.tensor === undefined) return "Elegí si la barra TP1 va con tensor o sin tensor."
       if (t.brazoCaputa === undefined) return "Elegí si lleva brazo Caduta importado."
@@ -592,8 +596,10 @@ export function lineasToldo(t: Partial<IToldoConfig> | null | undefined): string
           ]
             .filter(Boolean)
             .join(" · ")
-        : vertical && t.barraFrente
-        ? `Barra frente ${t.barraFrente}`
+        : vertical && t.barraFrente === "TP2"
+        ? `Barra frente TP2 · Brazos ${t.brazos ?? "-"} m`
+        : vertical && t.barraFrente === "Nada"
+        ? "Sin sistema (solo tela)"
         : null
     const accesorios = accesoriosAutomaticosToldo(t)
     return [

@@ -8,6 +8,7 @@
 import { useState } from "react"
 import { Search } from "lucide-react"
 import {
+  BARRAS_FRENTE_SOLO_TELA,
   BARRAS_FRENTE_TOLDO,
   BRAZOS_TP2,
   CANALES_TOLDO,
@@ -397,7 +398,7 @@ export function ToldoPasos({ toldo, onChange, ancho, alto, onAncho, onAlto }: To
 
           {vertical && (
             <Paso titulo="3 • Barra frente">
-              <Opciones opciones={BARRAS_FRENTE_TOLDO} valor={t.barraFrente} onElegir={(barraFrente) => cambiar({ barraFrente })} />
+              <Opciones opciones={BARRAS_FRENTE_SOLO_TELA} valor={t.barraFrente} onElegir={(barraFrente) => cambiar({ barraFrente })} />
               {t.barraFrente === "TP1" && (
                 <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white/70 p-3">
                   <button type="button" onClick={() => cambiar({ tensor: true })} className={claseOpcion(t.tensor === true)}>
@@ -407,6 +408,15 @@ export function ToldoPasos({ toldo, onChange, ancho, alto, onAncho, onAlto }: To
                     Sin tensor
                   </button>
                 </div>
+              )}
+              {t.barraFrente === "TP2" && (
+                <div className="space-y-1 rounded-xl border border-slate-200 bg-white/70 p-3">
+                  <span className="block text-[11px] font-bold text-slate-600">Brazos con tensor (m)</span>
+                  <Opciones opciones={BRAZOS_TP2} valor={t.brazos} onElegir={(brazos) => cambiar({ brazos })} />
+                </div>
+              )}
+              {t.barraFrente === "Nada" && (
+                <p className="text-[11px] text-slate-500">Sin sistema: se cotiza solo la tela y el spaghetti.</p>
               )}
               {accesorios.length > 0 && (
                 <p className="text-[11px] font-semibold text-indigo-700">Lleva {accesorios.join(", ")}.</p>

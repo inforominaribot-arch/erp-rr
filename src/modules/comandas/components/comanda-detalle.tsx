@@ -106,9 +106,10 @@ export function ComandaDetalle({
     totalItems > 0 ? Math.round((itemsCompletados / totalItems) * 100) : 0
   const todosCompletados = totalItems > 0 && itemsCompletados === totalItems
 
-  // Agrupar ítems por ambiente
+  // Agrupar ítems por ambiente. Los ítems sin medida (tapizados, respaldos y otros trabajos) van al final.
+  const itemsCortinas = items.filter((it) => Number(it.ancho) > 0)
   const ambientesMap = new Map<string, typeof items>()
-  items.forEach((it) => {
+  ;[...itemsCortinas, ...items.filter((it) => !(Number(it.ancho) > 0))].forEach((it) => {
     const amb = it.ambiente || "General"
     if (!ambientesMap.has(amb)) {
       ambientesMap.set(amb, [])
@@ -525,7 +526,7 @@ export function ComandaDetalle({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
-                Cortinas y Sistemas a Realizar ({contarCortinas(items)})
+                Cortinas y Sistemas a Realizar ({contarCortinas(itemsCortinas)})
               </h2>
               <span className="text-xs text-slate-400">
                 Tildá cada cortina a medida que se termine en taller
@@ -545,7 +546,9 @@ export function ComandaDetalle({
                     </span>
                     <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-600">
                       {(() => {
-                        const n = contarCortinas(itemsAmb)
+                        const conMedida = itemsAmb.filter((i) => Number(i.ancho) > 0)
+                        if (conMedida.length === 0) return `${itemsAmb.length} trabajo${itemsAmb.length !== 1 ? "s" : ""}`
+                        const n = contarCortinas(conMedida)
                         return `${n} cortina${n !== 1 ? "s" : ""}`
                       })()}
                     </span>

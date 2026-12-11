@@ -47,9 +47,12 @@ Analizá minuciosamente la imagen de este remito comercial.
 
 2. Extraé la lista de productos e insumos recibidos:
    Por cada ítem:
-   - "descripcionRemito": Descripción textual leída en el papel.
-   - "cantidad": Cantidad numérica leída (número positivo, float o entero).
-   - "unidad": metro, metro2, unidad o kg.
+   - "descripcionRemito": Descripción textual leída en el papel, completa.
+   - "codigoArticulo": código o número de artículo del proveedor si figura (ej. en "--1527 BRIGHTON [NATURAL]" es "1527"); si no hay, null.
+   - "nombreArticulo": nombre del artículo SIN el código ni el color (ej. "BRIGHTON", "GASA BAMBOO (3.10)").
+   - "color": color o variante si figura, tal cual (ej. "NATURAL", "03 IVORY"); si no hay, null.
+   - "cantidad": Cantidad numérica leída (número positivo, float o entero). Ojo con la coma decimal: "5,40" es 5.4.
+   - "unidad": metro, metro2, unidad o kg (si la columna dice "Cant/Metros" y es una tela, es metro).
    - "costoUnitario": precio unitario si figura en el remito (número o null).
    - "productoId": Si este ítem coincide con alguno de los siguientes productos de nuestro catálogo oficial, asigná exactamente su ID; de lo contrario null:
    ${JSON.stringify(catalogoProductos.slice(0, 150))}
@@ -63,6 +66,9 @@ Respondé EXCLUSIVAMENTE un objeto JSON válido con la siguiente estructura, sin
   "items": [
     {
       "descripcionRemito": "...",
+      "codigoArticulo": "1527",
+      "nombreArticulo": "...",
+      "color": "...",
       "cantidad": 10,
       "unidad": "unidad",
       "costoUnitario": null,

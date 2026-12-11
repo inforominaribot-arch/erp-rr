@@ -15,8 +15,9 @@
 //  - Soporte plano y escuadra: pares de la medición · TP1: brazo Caduta a mano (con los insumos)
 //  - Cubre toldo: cubre techo ⌈ancho del cubre toldo + 0,10⌉ ml + perchas al precio de la ménsula
 //
-// Solo tela (Vertical TP1 y TP2, Proyección; método PT_SOLO_TELA): tela + spaghetti, y con TP1 lo que se haya elegido:
-// tensor (soporte, cable, prensas y tapa con pasacable) y sujeción al piso. Proyección: también spaghetti grueso
+// Solo tela (Vertical y Proyección; método PT_SOLO_TELA): tela + spaghetti, y en el vertical la barra frente elegida
+// con sus accesorios (sin tubo, calotas ni mecanismo): TP1 = frente, tapa (simple o con pasacable), tensor y sujeción
+// al piso · TP2 = frente, brazos con tensor y tapa · Nada = sin sistema. Proyección: también spaghetti grueso
 // del frente (3 × ancho). Precio = insumos × 1,5 + confección + instalación.
 
 import {
@@ -133,6 +134,9 @@ export function calcularToldoVertical(
   const completo = !t.soloTela
   const cristal = t.tela === "Cristal"
   const tp2 = t.barraFrente === "TP2"
+  const tp1 = !tp2 && t.barraFrente !== "Nada" && (completo || t.barraFrente === "TP1")
+  // Solo tela: la barra frente (con sus accesorios) va solo en el vertical con TP1 o TP2; con "Nada", sin sistema
+  const conFrente = completo || (t.subtipo !== "PROYECCION" && (tp2 || t.barraFrente === "TP1"))
   const { ancho, alto } = entrada
   const avisos: string[] = []
   const desglose: LineaDesglose[] = []
@@ -209,8 +213,8 @@ export function calcularToldoVertical(
   }
 
   // Tubo, calotas y frente
+  const metrosTubo = metroEntero(ancho)
   if (completo) {
-    const metrosTubo = metroEntero(ancho)
     if (t.cano === "80") {
       dePlanilla("Tubo 80 nervado", INSUMOS.tubo80, metrosTubo, "m", `ancho ${fmtM(ancho)} redondeado`)
       dePlanilla("Calotas para tubo 80", INSUMOS.calotaAcople, 2, "u", "cuadrada y redonda")
@@ -220,6 +224,8 @@ export function calcularToldoVertical(
       dePlanilla("Calota cuadrada tubo 70", INSUMOS.calotaCuadrada, 1, "u")
       dePlanilla("Calota redonda tubo 70", INSUMOS.calotaRedonda, 1, "u")
     }
+  }
+  if (conFrente) {
     if (tp2) {
       dePlanilla("Frente TP2", INSUMOS.frenteTP2, metrosTubo, "m", `ancho ${fmtM(ancho)} redondeado`)
       if (t.brazos) dePlanilla(`Brazos con tensor x${t.brazos}`, BRAZOS[t.brazos], 1, "juego")
@@ -232,7 +238,7 @@ export function calcularToldoVertical(
   }
 
   // Sujeción al piso
-  const sujeciones = tp2 ? 0 : t.sujecionPiso ?? 0
+  const sujeciones = tp1 ? t.sujecionPiso ?? 0 : 0
   if (sujeciones > 0) {
     dePlanilla("Fijación rebatible a piso", INSUMOS.fijacionPiso, sujeciones, "u", "por sujeción")
     dePlanilla("Mosquetón perita Nº8", INSUMOS.perita, sujeciones, "u", "por sujeción")
@@ -241,14 +247,14 @@ export function calcularToldoVertical(
 
   // Tapa y tensor
   if (tp2) {
-    if (completo) dePlanilla("Tapa TP2", INSUMOS.tapaPasacable, 1, "par", "precio de la TP1 con pasacable")
-  } else if (t.tensor) {
+    if (conFrente) dePlanilla("Tapa TP2", INSUMOS.tapaPasacable, 1, "par", "precio de la TP1 con pasacable")
+  } else if (tp1 && t.tensor) {
     dePlanilla("Tapa TP1 con pasacable", INSUMOS.tapaPasacable, 1, "par")
     dePlanilla("Soporte fijación cable de acero", INSUMOS.soporteCable, 1, "par")
     const metrosCable = r2((alto + 0.2) * 2)
     dePlanilla("Cable de acero 2,5 mm", INSUMOS.cable, metrosCable, "m", `(${fmtM(alto)} + 0,20) × 2`)
     dePlanilla("Prensa linga 5 mm", INSUMOS.prensa, 2, "u")
-  } else if (completo) {
+  } else if (tp1 && conFrente) {
     dePlanilla("Tapa TP1 simple", INSUMOS.tapaSimple, 1, "par")
   }
 
@@ -275,7 +281,7 @@ export function calcularToldoVertical(
   // Adicionales de la medición
   if ((t.soportePlano ?? 0) > 0) dePlanilla("Soporte plano", INSUMOS.soportePlano, t.soportePlano ?? 0, "par")
   if ((t.escuadra ?? 0) > 0) dePlanilla("Escuadra", INSUMOS.escuadra, t.escuadra ?? 0, "par")
-  if (t.brazoCaputa && !tp2) {
+  if (t.brazoCaputa && tp1) {
     aMano("Brazo Caduta", "a mano", opciones.precioBrazoCaduta ?? 0)
     if (!opciones.precioBrazoCaduta) avisos.push("Falta el precio del brazo Caduta.")
   }

@@ -90,6 +90,12 @@ export interface IItemExtraidoRemito {
   productoId?: string | null
   productoNombreSugerido?: string | null
   descripcionRemito: string
+  /** Código de artículo del proveedor (ej: "1527") */
+  codigoArticulo?: string | null
+  /** Nombre del artículo sin el color (ej: "BRIGHTON") */
+  nombreArticulo?: string | null
+  /** Color tal como figura (ej: "NATURAL", "03 IVORY") */
+  color?: string | null
   cantidad: number
   unidad?: string
   costoUnitario?: number | null

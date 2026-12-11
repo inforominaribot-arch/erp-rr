@@ -6,7 +6,7 @@ import { clienteSchema } from "@/modules/clientes/schemas"
 import { CODIGOS_MODELO_MOSQUITERO } from "./lib/mosquiteros"
 import { CODIGOS_SISTEMA_NOCHE_TOTAL, COLORES_NOCHE_TOTAL } from "./lib/noche-total"
 import {
-  BARRAS_FRENTE_TOLDO,
+  BARRAS_FRENTE_SOLO_TELA,
   BRAZOS_TP2,
   CANOS_TOLDO,
   COLORES_PERFILERIA_TOLDO,
@@ -204,7 +204,7 @@ export const caracteristicasItemSchema = z.object({
       soloTela: z.boolean().optional(),
       colorPerfileria: z.enum(COLORES_PERFILERIA_TOLDO).optional(),
       cano: z.enum(CANOS_TOLDO).optional(),
-      barraFrente: z.enum(BARRAS_FRENTE_TOLDO).optional(),
+      barraFrente: z.enum(BARRAS_FRENTE_SOLO_TELA).optional(),
       tensor: z.boolean().optional(),
       brazoCaputa: z.boolean().optional(),
       sujecionPiso: z.number().int().min(0).max(99).optional(),
