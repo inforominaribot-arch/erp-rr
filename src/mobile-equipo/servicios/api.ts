@@ -6,7 +6,8 @@ import type { IDatosEquipo, RolEquipo } from "@/modules/equipo/types"
 import { supabase } from "./supabase"
 import * as demo from "./demo"
 
-const ERP_URL = (import.meta.env.VITE_ERP_URL || "https://erp-rr.vercel.app").replace(/\/+$/, "")
+// erp-rr.vercel.app es de otra empresa: el ERP está publicado en rr-erp-rr-57d6.vercel.app
+const ERP_URL = (import.meta.env.VITE_ERP_URL || "https://rr-erp-rr-57d6.vercel.app").replace(/\/+$/, "")
 const SEGUNDOS_ESPERA = 20
 
 const parametros = new URLSearchParams(window.location.search)
