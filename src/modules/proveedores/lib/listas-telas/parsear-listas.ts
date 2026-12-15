@@ -184,13 +184,17 @@ export function parsearExcelTelas(filas: Celda[][]): FilaTela[] {
 
 // ─── PDF (renglones del estilo Sirota) ───────────────────────────────────────
 
+// El código puede traer otro número adelante ("49- 18-3021-02 Fajas Railay")
 const RE_RENGLON_PDF =
-  /^\s*\d+\s*-\s*(\d{3,5})\s*-?\s*(.+?)\s+(\d[.,]\d{1,2})\s+([^\s$]+(?:\s[^\s$]+)?)\s*\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?)\s*\$?\s*$/
+  /^\s*\d+\s*-\s*((?:\d{1,2}-)?\d{3,5})\s*-?\s*(.+?)\s+(\d[.,]\d{1,2})\s+([^\s$]+(?:\s[^\s$]+)?)\s*\$?\s*(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?)\s*\$?\s*$/
+
+/** Algunas listas exportadas de Excel traen guiones pegados al precio: "-$ 5.809,37-" → "$ 5.809,37" */
+const sinGuionesDePrecio = (r: string) => r.replace(/-?\s*\$\s*([\d.,]+)\s*-?\s*$/, " $ $1")
 
 export function parsearPdfTelas(renglones: string[]): FilaTela[] {
   const res: FilaTela[] = []
   for (const r of renglones) {
-    const m = r.replace(/\s+/g, " ").match(RE_RENGLON_PDF)
+    const m = sinGuionesDePrecio(r).replace(/\s+/g, " ").match(RE_RENGLON_PDF)
     if (!m) continue
     // "01 al 23 Jaquard Tupungato IMP" → "Jaquard Tupungato IMP"
     const nombre = m[2]
