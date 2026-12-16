@@ -21,7 +21,7 @@ const DIAS_HACIA_ATRAS = 60
 const INCLUDE_COMANDA = {
   presupuesto: { select: { fechaAceptacion: true, cliente: true } },
   items: {
-    orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }],
+    orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }],
     include: { pedidos: { select: { marca: true } } },
   },
   instalacion: true,

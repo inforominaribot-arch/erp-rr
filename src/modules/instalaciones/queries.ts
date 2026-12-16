@@ -27,7 +27,7 @@ type InstalacionConRelaciones = Prisma.InstalacionGetPayload<{
             cliente: true
           }
         }
-        items: true
+        items: { orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }] }
       }
     }
     instaladores: {
@@ -193,7 +193,7 @@ export async function obtenerInstalaciones(filtros?: FiltrosInstalaciones): Prom
                 cliente: true,
               },
             },
-            items: true,
+            items: { orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }] },
           },
         },
         instaladores: {
@@ -225,7 +225,7 @@ export async function obtenerInstalacionPorId(id: string): Promise<IInstalacion 
                 cliente: true,
               },
             },
-            items: true,
+            items: { orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }] },
           },
         },
         instaladores: {
@@ -266,7 +266,7 @@ export async function obtenerComandasPendientesAgendar(): Promise<IComandaPendie
             cliente: true,
           },
         },
-        items: true,
+        items: { orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }] },
       },
       orderBy: [{ fechaEntrega: "asc" }, { creadoEn: "asc" }],
     })
@@ -343,7 +343,7 @@ export async function obtenerInstalacionesTaller(dias: number = 7): Promise<IIns
                 cliente: true,
               },
             },
-            items: true,
+            items: { orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }] },
           },
         },
         instaladores: {
@@ -402,7 +402,7 @@ export async function obtenerItinerarioInstalador(
                 cliente: true,
               },
             },
-            items: true,
+            items: { orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }] },
           },
         },
         instaladores: {

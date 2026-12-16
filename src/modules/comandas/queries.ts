@@ -245,7 +245,7 @@ export async function obtenerComandaPorId(
           },
         },
         items: {
-          orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }],
+          orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }],
           include: INCLUDE_PEDIDOS,
         },
         instalacion: {
@@ -507,6 +507,7 @@ export async function obtenerItemsProduccion(
         { completado: "asc" },
         { comanda: { fechaEntrega: "asc" } },
         { creadoEn: "desc" },
+        { id: "asc" },
       ],
     })
 
@@ -578,7 +579,7 @@ export async function obtenerPresupuestosAceptadosSinComanda(): Promise<
               },
             },
           },
-          orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }],
+          orderBy: [{ ambiente: "asc" }, { creadoEn: "asc" }, { descripcion: "asc" }, { id: "asc" }],
         },
       },
       orderBy: { creadoEn: "desc" },
