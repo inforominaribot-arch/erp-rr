@@ -5,6 +5,7 @@
 
 import { useState, useTransition } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
   Printer,
@@ -15,25 +16,31 @@ import {
   Edit,
   ExternalLink,
   MessageCircle,
+  RotateCcw,
 } from "lucide-react"
 import type { IInstalacion, IInstalador, IBloqueoAgenda } from "../types"
 import { formatearFechaCompleta, formatearHorario } from "../types"
 import { InstalacionEstadoBadge } from "./instalacion-estado-badge"
 import { InstalacionImprimible } from "./instalacion-imprimible"
 import { InstalacionAgendarModal } from "./instalacion-agendar-modal"
+import { VolverTentativaModal } from "./volver-tentativa-modal"
 import { toggleMaterialesListos, completarInstalacion, cancelarInstalacion } from "../actions"
 
 interface Props {
   instalacion: IInstalacion
   instaladores: IInstalador[]
   bloqueos: IBloqueoAgenda[]
+  puedeAgendar: boolean
 }
 
 export function InstalacionDetalleView({
   instalacion,
   instaladores,
   bloqueos,
+  puedeAgendar,
 }: Props) {
+  const router = useRouter()
+  const [modalTentativa, setModalTentativa] = useState(false)
   const [vista, setVista] = useState<"digital" | "imprimible">("digital")
   const [modalReprogramar, setModalReprogramar] = useState(false)
   const [modalCompletar, setModalCompletar] = useState(false)
@@ -155,8 +162,19 @@ export function InstalacionDetalleView({
             </button>
           </div>
 
+          {puedeAgendar && ["PROGRAMADA", "PARCIAL", "COMPLETADA"].includes(instalacion.estado) && (
+            <button
+              type="button"
+              onClick={() => setModalTentativa(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {instalacion.estado === "COMPLETADA" ? "Falta algo / rehacer" : "Volver a gris"}
+            </button>
+          )}
+
           {/* Acciones de gestión */}
-          {(instalacion.estado === "PROGRAMADA" || instalacion.estado === "PARCIAL") && (
+          {puedeAgendar && (instalacion.estado === "PROGRAMADA" || instalacion.estado === "PARCIAL") && (
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setModalReprogramar(true)}
@@ -347,6 +365,14 @@ export function InstalacionDetalleView({
             </div>
           </div>
         </div>
+      )}
+
+      {modalTentativa && (
+        <VolverTentativaModal
+          instalacion={instalacion}
+          onCerrar={() => setModalTentativa(false)}
+          onListo={() => router.push("/instalaciones")}
+        />
       )}
 
       {/* Modal Reprogramar */}

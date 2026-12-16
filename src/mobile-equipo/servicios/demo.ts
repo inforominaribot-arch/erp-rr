@@ -26,7 +26,14 @@ const c = (
 
 const eventos: IEventoEquipo[] = [
   {
-    id: "i-perez", tipo: "INSTALACION", comandaId: "c-perez", comandaNumero: 139, fecha: diaRel(0),
+    id: "t-lopez", tipo: "TRABAJO", trabajo: "Arreglo", comandaId: "", comandaNumero: 0, fecha: diaRel(1),
+    horaInicio: "14:00", horaFin: null, estado: "PROGRAMADA", urgente: false, vuelta: false,
+    cliente: { nombre: "Marta López", telefono: "11 5555-0707", direccion: "San Martín 950", localidad: "San Miguel" },
+    notas: "Arreglo: cambiar la cadena del roller del living.",
+    cortinas: [],
+  },
+  {
+    id: "i-perez", tipo: "INSTALACION", trabajo: null, comandaId: "c-perez", comandaNumero: 139, fecha: diaRel(0),
     horaInicio: "10:00", horaFin: "13:00", estado: "PROGRAMADA", urgente: true, vuelta: false,
     cliente: { nombre: "Laura Pérez", telefono: "11 5555-0202", direccion: "Calle Las Rosas 455", localidad: "Pilar" },
     notas: "Se muda en unos días: la pidió adelantada.",
@@ -37,7 +44,7 @@ const eventos: IEventoEquipo[] = [
     ],
   },
   {
-    id: "i-gomez", tipo: "INSTALACION", comandaId: "c-gomez", comandaNumero: 142, fecha: diaRel(3),
+    id: "i-gomez", tipo: "INSTALACION", trabajo: null, comandaId: "c-gomez", comandaNumero: 142, fecha: diaRel(3),
     horaInicio: "09:00", horaFin: "12:00", estado: "PROGRAMADA", urgente: false, vuelta: false,
     cliente: { nombre: "Familia Gómez", telefono: "11 5555-0101", direccion: "Av. Los Álamos 1234", localidad: "Bella Vista" },
     notas: "Portero: llamar antes de subir. Piso 3.",
@@ -48,7 +55,7 @@ const eventos: IEventoEquipo[] = [
     ],
   },
   {
-    id: "i-benitez", tipo: "INSTALACION", comandaId: "c-benitez", comandaNumero: 136, fecha: diaRel(5),
+    id: "i-benitez", tipo: "INSTALACION", trabajo: null, comandaId: "c-benitez", comandaNumero: 136, fecha: diaRel(5),
     horaInicio: "15:00", horaFin: "16:00", estado: "PROGRAMADA", urgente: false, vuelta: true,
     cliente: { nombre: "Carla Benítez", telefono: "11 5555-0505", direccion: "Belgrano 2100", localidad: "San Isidro" },
     notas: "Vuelta: falta el roller del baño.",
@@ -58,7 +65,7 @@ const eventos: IEventoEquipo[] = [
     ],
   },
   {
-    id: "c-martinez", tipo: "TENTATIVA", comandaId: "c-martinez", comandaNumero: 145, fecha: diaRel(7),
+    id: "c-martinez", tipo: "TENTATIVA", trabajo: null, comandaId: "c-martinez", comandaNumero: 145, fecha: diaRel(7),
     horaInicio: null, horaFin: null, estado: "TENTATIVA", urgente: false, vuelta: false,
     cliente: { nombre: "Estudio Martínez", telefono: "11 5555-0303", direccion: "Paraná 880, of. 4", localidad: "Martínez" },
     notas: null,
@@ -69,7 +76,7 @@ const eventos: IEventoEquipo[] = [
     ],
   },
   {
-    id: "c-rossi", tipo: "TENTATIVA", comandaId: "c-rossi", comandaNumero: 147, fecha: diaRel(12),
+    id: "c-rossi", tipo: "TENTATIVA", trabajo: null, comandaId: "c-rossi", comandaNumero: 147, fecha: diaRel(12),
     horaInicio: null, horaFin: null, estado: "TENTATIVA", urgente: false, vuelta: false,
     cliente: { nombre: "Familia Rossi", telefono: "11 5555-0404", direccion: "Los Ceibos 77", localidad: "Tigre" },
     notas: null,
@@ -80,7 +87,7 @@ const eventos: IEventoEquipo[] = [
     ],
   },
   {
-    id: "i-sanchez", tipo: "INSTALACION", comandaId: "c-sanchez", comandaNumero: 131, fecha: diaRel(-6),
+    id: "i-sanchez", tipo: "INSTALACION", trabajo: null, comandaId: "c-sanchez", comandaNumero: 131, fecha: diaRel(-6),
     horaInicio: "09:00", horaFin: "11:00", estado: "COMPLETADA", urgente: false, vuelta: false,
     cliente: { nombre: "Hugo Sánchez", telefono: "11 5555-0606", direccion: "Rivadavia 300", localidad: "Olivos" },
     notas: null,
@@ -90,11 +97,11 @@ const eventos: IEventoEquipo[] = [
 
 export function datos(rol: RolEquipo): IDatosEquipo {
   const usuario = permisosDeRol("Usuario de prueba", rol)
-  const enCurso = eventos.filter((e) => e.estado !== "COMPLETADA")
+  const enCurso = eventos.filter((e) => e.comandaId && e.estado !== "COMPLETADA")
   return structuredClone({
     usuario,
     eventos,
-    comandas: eventos.map((e) => ({
+    comandas: eventos.filter((e) => e.comandaId).map((e) => ({
       id: e.comandaId,
       numero: e.comandaNumero,
       cliente: e.cliente.nombre,
@@ -132,6 +139,12 @@ export async function marcarInstalacion(instalacionId: string, itemIds: string[]
   const faltan = ev.cortinas.filter((x) => !x.instalado).length
   ev.estado = faltan ? "PARCIAL" : "COMPLETADA"
   return { estado: ev.estado as "PARCIAL" | "COMPLETADA", faltan }
+}
+
+export async function marcarTrabajo(trabajoId: string) {
+  const ev = eventos.find((e) => e.id === trabajoId)
+  if (!ev) throw new Error("No existe")
+  ev.estado = "COMPLETADA"
 }
 
 /** Comanda de trabajo armada con las cortinas de prueba (para ver el formato del ERP) */

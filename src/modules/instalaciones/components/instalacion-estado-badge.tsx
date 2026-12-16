@@ -67,6 +67,21 @@ export function InstalacionEstadoBadge({
     )
   }
 
+  if (estado === "TENTATIVA") {
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 font-medium rounded-full bg-slate-100 text-slate-700 border border-slate-300",
+          padding,
+          className
+        )}
+      >
+        <CircleDashed className={tamanoIcono} />
+        Tentativa
+      </span>
+    )
+  }
+
   // PROGRAMADA
   if (materialesListos) {
     return (

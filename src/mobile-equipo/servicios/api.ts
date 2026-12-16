@@ -71,6 +71,15 @@ export async function marcarProduccion(itemId: string, listo: boolean): Promise<
   return { comandaLista }
 }
 
+/** Trabajo sin comanda (arreglo, tapizado…) terminado */
+export async function marcarTrabajo(trabajoId: string, comentario: string): Promise<void> {
+  if (MODO_DEMO) return demo.marcarTrabajo(trabajoId)
+  await pedir("/api/equipo/trabajo", {
+    method: "POST",
+    body: JSON.stringify({ trabajoId, comentario: comentario.trim() || null }),
+  })
+}
+
 /** Instalador: cortinas colocadas en esta visita */
 export async function marcarInstalacion(
   instalacionId: string,

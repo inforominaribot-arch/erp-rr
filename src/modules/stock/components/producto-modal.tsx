@@ -16,12 +16,15 @@ import {
 } from "lucide-react"
 import type { IProducto, UnidadMedida } from "../types"
 import { UNIDADES_MEDIDA } from "../types"
+import type { ITelaVinculable } from "../lib/telas-stock"
+import { SelectorTelaStock, telaCompleta, type TelaElegida } from "./selector-tela-stock"
 import { crearProducto, actualizarProducto, eliminarProducto } from "../actions"
 
 interface ProductoModalProps {
   producto?: IProducto | null // Si viene, es modo edición
   abierto: boolean
   puedeVerCostos: boolean
+  telas: ITelaVinculable[]
   onCerrar: () => void
   onGuardado?: () => void
 }
@@ -30,6 +33,7 @@ export function ProductoModal({
   producto,
   abierto,
   puedeVerCostos,
+  telas,
   onCerrar,
   onGuardado,
 }: ProductoModalProps) {
@@ -57,6 +61,12 @@ export function ProductoModal({
   )
   const [imagen, setImagen] = useState(producto?.imagen || "")
   const [activo, setActivo] = useState(producto ? producto.activo : true)
+
+  const [tela, setTela] = useState<TelaElegida | null>(
+    producto?.telaClave
+      ? { telaClave: producto.telaClave, telaNombre: producto.telaNombre ?? "", telaColor: producto.telaColor ?? "" }
+      : null
+  )
 
   const [cargando, setCargando] = useState(false)
   const [eliminando, setEliminando] = useState(false)
@@ -91,10 +101,20 @@ export function ProductoModal({
       return
     }
 
+    if (tela && !telaCompleta(tela)) {
+      setError("Poné el color de la tela: se descuenta solo si coinciden la tela y el color.")
+      return
+    }
+    if (tela && unidadMedida !== "metro") {
+      setError("La tela se descuenta por metro: elegí \"Metros lineales\" como unidad de medida.")
+      return
+    }
+
     setCargando(true)
 
     try {
       const payload = {
+        tela,
         codigo: codigo.trim() || null,
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || null,
@@ -288,6 +308,17 @@ export function ProductoModal({
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
             />
           </div>
+
+          {/* Tela de las listas con la que se presupuesta */}
+          <SelectorTelaStock
+            telas={telas}
+            valor={tela}
+            onCambiar={(t) => {
+              // Al elegir la tela se pasa a metros (es como se descuenta)
+              if (t && !tela) setUnidadMedida("metro")
+              setTela(t)
+            }}
+          />
 
           {/* Unidad de Medida y Stocks */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

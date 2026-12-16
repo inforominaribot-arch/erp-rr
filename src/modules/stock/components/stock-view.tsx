@@ -19,6 +19,7 @@ import {
   History,
 } from "lucide-react"
 import type { IProducto, IMovimientoStock, IMetricasStock } from "../types"
+import type { ITelaVinculable } from "../lib/telas-stock"
 import { StockKPIs } from "./stock-kpis"
 import { StockCatalogoGrid } from "./stock-catalogo-grid"
 import { StockTabla } from "./stock-tabla"
@@ -33,6 +34,8 @@ interface StockViewProps {
   movimientosIniciales: IMovimientoStock[]
   metricas: IMetricasStock
   proveedores: Array<{ id: string; nombre: string }>
+  /** Telas de las listas de precios para vincular */
+  telas: ITelaVinculable[]
   puedeAdministrar: boolean
   puedeVerCostos: boolean
   puedeRegistrarRemito: boolean
@@ -46,6 +49,7 @@ export function StockView({
   movimientosIniciales,
   metricas,
   proveedores,
+  telas,
   puedeAdministrar,
   puedeVerCostos,
   puedeRegistrarRemito,
@@ -331,6 +335,7 @@ export function StockView({
         <ProductoModal
           producto={productoAEditar}
           abierto={modalProductoAbierto}
+          telas={telas}
           puedeVerCostos={puedeVerCostos}
           onCerrar={() => {
             setModalProductoAbierto(false)
@@ -344,6 +349,7 @@ export function StockView({
           abierto={modalRemitoAbierto}
           productos={productosIniciales}
           proveedores={proveedores}
+          telas={telas}
           puedeVerCostos={puedeVerCostos}
           onCerrar={() => setModalRemitoAbierto(false)}
         />

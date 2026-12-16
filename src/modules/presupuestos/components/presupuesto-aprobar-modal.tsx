@@ -10,12 +10,10 @@ import {
   XCircle,
   FileEdit,
   Loader2,
-  Check,
   AlertCircle,
   Package,
   Layers,
   Ruler,
-  AlertTriangle,
 } from "lucide-react"
 import type { EstadoPresupuesto } from "@/types"
 import type { IPresupuestoDetalle } from "../types"
@@ -23,6 +21,7 @@ import { cambiarEstadoPresupuesto, verificarStockPresupuestoAction } from "../ac
 import type { IReporteDisponibilidadStock } from "../lib/explosion-materiales"
 import { formatearPrecio } from "@/lib/utils"
 import { agruparCortinas, etiquetaOpcion, medidasOpcion } from "../lib/alternativas"
+import { NO_DESCONTAR, TelasADescontar, rollosPorDefecto } from "./telas-a-descontar"
 import { conGasa } from "../lib/texto-presupuesto"
 
 interface PresupuestoAprobarModalProps {
@@ -41,6 +40,10 @@ export function PresupuestoAprobarModal({
   const [error, setError] = useState<string | null>(null)
   const [cargandoStock, setCargandoStock] = useState<boolean>(false)
   const [reporteStock, setReporteStock] = useState<IReporteDisponibilidadStock | null>(null)
+
+  // De qué rollo se descuenta cada tela ("" = falta elegir, NO_DESCONTAR = no se descuenta)
+  const [rollosElegidos, setRollosElegidos] = useState<Record<string, string>>({})
+  const rieles = reporteStock?.materiales.filter((m) => m.tipo === "RIEL") ?? []
 
   const [estadoSeleccionado, setEstadoSeleccionado] = useState<EstadoPresupuesto>(
     presupuesto.estado === "BORRADOR" ? "ENVIADO" : "ACEPTADO_TOTAL"
@@ -98,8 +101,12 @@ export function PresupuestoAprobarModal({
 
     verificarStockPresupuestoAction(presupuesto.id, idsAEvaluar)
       .then((res) => {
-        if (activo && res.success && res.data) {
+        if (!activo) return
+        if (res.success && res.data) {
           setReporteStock(res.data)
+          setRollosElegidos(rollosPorDefecto(res.data.telas))
+        } else {
+          setReporteStock(null)
         }
       })
       .catch((err) => {
@@ -177,8 +184,21 @@ export function PresupuestoAprobarModal({
       return
     }
 
+    const acepta = estadoSeleccionado === "ACEPTADO_PARCIAL" || estadoSeleccionado === "ACEPTADO_TOTAL"
+    const telas = acepta ? reporteStock?.telas.telas : undefined
+    const sinElegir = telas?.find((t) => !rollosElegidos[t.id])
+    if (sinElegir) {
+      setError(`Elegí de qué rollo se descuenta "${sinElegir.nombre}" (o "No descontar").`)
+      return
+    }
+    // Si no se pudo consultar el stock, va sin esto y el servidor descuenta las que coinciden
+    const descuentosTela = telas
+      ?.filter((t) => rollosElegidos[t.id] !== NO_DESCONTAR)
+      .map((t) => ({ productoId: rollosElegidos[t.id], metros: t.metros }))
+
     startTransition(async () => {
       const res = await cambiarEstadoPresupuesto({
+        descuentosTela,
         id: presupuesto.id,
         estado: estadoSeleccionado,
         itemsAceptadosIds:
@@ -479,32 +499,16 @@ export function PresupuestoAprobarModal({
 
               {reporteStock && (
                 <div className="space-y-2.5">
-                  {/* Banner de Estado General */}
-                  {reporteStock.hayFaltantes ? (
-                    <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 border border-amber-200 text-xs text-amber-800">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold block text-amber-950">
-                          Se detectaron materiales faltantes ({reporteStock.totalFaltantes})
-                        </span>
-                        <span className="text-[11px] text-amber-700">
-                          Podés aprobar el presupuesto para que el taller conozca qué pedir a fábrica o proveedores.
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-2.5 border border-emerald-200 text-xs text-emerald-800 font-medium">
-                      <Check className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span>
-                        ¡Stock suficiente en taller para confeccionar e instalar estas cortinas!
-                      </span>
-                    </div>
-                  )}
+                  <TelasADescontar
+                    informe={reporteStock.telas}
+                    elegidos={rollosElegidos}
+                    onElegir={(id, productoId) => setRollosElegidos((prev) => ({ ...prev, [id]: productoId }))}
+                  />
 
                   {/* Lista de Materiales y Rieles Calculados */}
-                  {reporteStock.materiales.length > 0 && (
+                  {rieles.length > 0 && (
                     <div className="divide-y divide-slate-200/80 rounded-lg border border-slate-200 bg-white overflow-hidden text-xs">
-                      {reporteStock.materiales.map((mat, idx) => (
+                      {rieles.map((mat, idx) => (
                         <div
                           key={idx}
                           className="flex items-center justify-between p-2.5 hover:bg-slate-50/50"
@@ -564,7 +568,7 @@ export function PresupuestoAprobarModal({
           <button
             type="button"
             onClick={handleConfirmar}
-            disabled={isPending}
+            disabled={isPending || cargandoStock}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 min-h-[44px] text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition disabled:opacity-50"
           >
             {isPending && <Loader2 className="h-4 w-4 animate-spin shrink-0" />}

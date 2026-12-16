@@ -24,8 +24,12 @@ import {
   buscarInsumoRemito,
   codigoInsumoRemito,
   nombreInsumoRemito,
+  telaInsumoRemito,
   unidadInsumoRemito,
 } from "../lib/insumo-desde-remito"
+
+import type { ITelaVinculable } from "../lib/telas-stock"
+import { SelectorTelaStock, telaCompleta, type TelaElegida } from "./selector-tela-stock"
 
 /** Valor del selector para "crear un insumo nuevo con este renglón" */
 const NUEVO = "__nuevo__"
@@ -35,6 +39,7 @@ interface RemitoIngresoModalProps {
   abierto: boolean
   productos: IProducto[]
   proveedores: Array<{ id: string; nombre: string }>
+  telas: ITelaVinculable[]
   puedeVerCostos: boolean
   onCerrar: () => void
   onCompletado?: () => void
@@ -51,12 +56,15 @@ interface FilaItemRemito {
   nuevoNombre?: string
   nuevoCodigo?: string | null
   nuevaUnidad?: Unidad
+  /** Tela de las listas a la que corresponde el insumo nuevo */
+  nuevaTela?: TelaElegida | null
 }
 
 export function RemitoIngresoModal({
   abierto,
   productos,
   proveedores,
+  telas,
   puedeVerCostos,
   onCerrar,
   onCompletado,
@@ -143,6 +151,7 @@ export function RemitoIngresoModal({
             nuevoNombre: nombreInsumoRemito(it),
             nuevoCodigo: codigoInsumoRemito(it),
             nuevaUnidad: unidadInsumoRemito(it),
+            nuevaTela: telaInsumoRemito(it, telas),
           }
         })
 
@@ -226,6 +235,10 @@ export function RemitoIngresoModal({
         setErrorGlobal("Poné el nombre de cada insumo nuevo.")
         return
       }
+      if (it.productoId === NUEVO && it.nuevaUnidad === "metro" && it.nuevaTela && !telaCompleta(it.nuevaTela)) {
+        setErrorGlobal(`Poné el color de la tela "${it.nuevaTela.telaNombre}": se descuenta por tela y color.`)
+        return
+      }
       const cant = Number(it.cantidad)
       if (isNaN(cant) || cant <= 0) {
         setErrorGlobal("Todas las cantidades deben ser números positivos mayores a 0.")
@@ -251,6 +264,7 @@ export function RemitoIngresoModal({
                   nombre: (it.nuevoNombre ?? "").trim(),
                   codigo: it.nuevoCodigo || null,
                   unidadMedida: it.nuevaUnidad ?? "unidad",
+                  tela: it.nuevaUnidad === "metro" ? it.nuevaTela ?? null : null,
                 }
               : null,
           cantidad: Number(it.cantidad),
@@ -562,6 +576,19 @@ export function RemitoIngresoModal({
                               </select>
                               {it.nuevoCodigo && (
                                 <span className="text-[10px] text-slate-500">Código {it.nuevoCodigo}</span>
+                              )}
+                              {it.nuevaUnidad === "metro" && (
+                                <div className="w-full">
+                                  <SelectorTelaStock
+                                    telas={telas}
+                                    valor={it.nuevaTela ?? null}
+                                    onCambiar={(t) =>
+                                      setItems((prev) =>
+                                        prev.map((f) => (f.idTemporal === it.idTemporal ? { ...f, nuevaTela: t } : f))
+                                      )
+                                    }
+                                  />
+                                </div>
                               )}
                             </div>
                           )}

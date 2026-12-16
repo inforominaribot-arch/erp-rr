@@ -34,6 +34,7 @@ export async function marcarCortinasInstaladas(input: MarcarInstalacionInput): P
   })
   if (!instalacion) return { ok: false, error: "La instalación no existe." }
   if (instalacion.estado === "CANCELADA") return { ok: false, error: "La instalación fue cancelada." }
+  if (instalacion.estado === "TENTATIVA") return { ok: false, error: "Todavía no está agendada: avisale a Administración." }
   if (instalacion.estado === "COMPLETADA") return { ok: false, error: "Esta instalación ya está completa." }
 
   const idsComanda = new Set(instalacion.comanda.items.map((i) => i.id))

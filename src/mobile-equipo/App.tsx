@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { IDatosEquipo, IEventoEquipo } from "@/modules/equipo/types"
 import { supabase } from "./servicios/supabase"
-import { ErrorSesion, MODO_DEMO, marcarInstalacion, marcarProduccion, obtenerDatos } from "./servicios/api"
+import { ErrorSesion, MODO_DEMO, marcarInstalacion, marcarProduccion, marcarTrabajo, obtenerDatos } from "./servicios/api"
 import { Calendario } from "./pantallas/Calendario"
 import { FichaTrabajo } from "./pantallas/FichaTrabajo"
 import { MarcarInstalacion } from "./pantallas/MarcarInstalacion"
@@ -159,6 +159,18 @@ export function App() {
     }
   }
 
+  async function guardarTrabajoHecho(evento: IEventoEquipo, comentario: string) {
+    try {
+      await marcarTrabajo(evento.id, comentario)
+      await actualizar()
+      volver()
+      mostrarAviso("✔ Guardado: trabajo terminado")
+    } catch (e) {
+      manejarError(e)
+      alert(e instanceof Error ? e.message : "No se pudo guardar.")
+    }
+  }
+
   async function salir() {
     if (!confirm("¿Cerrar la sesión en este celular?")) return
     await supabase.auth.signOut()
@@ -203,6 +215,7 @@ export function App() {
           usuario={usuario}
           onVerComanda={() => ir({ tipo: "comanda", id: e.comandaId })}
           onMarcar={() => ir({ tipo: "marcar", id: e.id })}
+          onTrabajoHecho={(com) => guardarTrabajoHecho(e, com)}
         />
       )
     } else {

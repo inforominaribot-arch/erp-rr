@@ -15,7 +15,8 @@ import {
   Lock,
   FileText,
   Filter,
-  Users,
+  Wrench,
+  RotateCcw,
   Search,
   ListTodo,
 } from "lucide-react"
@@ -24,11 +25,16 @@ import type {
   IComandaPendienteAgenda,
   IInstalador,
   IBloqueoAgenda,
+  IClienteInstalacion,
+  ITrabajoAgenda,
 } from "../types"
-import { formatearHorario } from "../types"
+import { formatearFechaAgenda, formatearHorario } from "../types"
 import { InstalacionEstadoBadge } from "./instalacion-estado-badge"
 import { InstalacionAgendarModal } from "./instalacion-agendar-modal"
 import { BloqueoAgendaModal } from "./bloqueo-agenda-modal"
+import { TrabajoFicha } from "./trabajo-ficha"
+import { TrabajoModal } from "./trabajo-modal"
+import { VolverTentativaModal } from "./volver-tentativa-modal"
 import { InstaladorItinerarioCard } from "./instalador-itinerario-card"
 
 interface Props {
@@ -36,6 +42,9 @@ interface Props {
   comandasPendientes: IComandaPendienteAgenda[]
   instaladores: IInstalador[]
   bloqueos: IBloqueoAgenda[]
+  trabajos: ITrabajoAgenda[]
+  /** Para elegir el cliente de un trabajo sin comanda */
+  clientes: IClienteInstalacion[]
   usuarioActualId?: string
   rolUsuario?: string
 }
@@ -63,6 +72,8 @@ export function CalendarioAgendaView({
   comandasPendientes,
   instaladores,
   bloqueos,
+  trabajos,
+  clientes,
   usuarioActualId,
   rolUsuario,
 }: Props) {
@@ -71,9 +82,6 @@ export function CalendarioAgendaView({
   const [vista, setVista] = useState<TipoVista>(rolUsuario === "INSTALACION" ? "itinerario" : "mes")
 
   // Filtros
-  const [filtroInstalador, setFiltroInstalador] = useState<string>(
-    rolUsuario === "INSTALACION" && usuarioActualId ? usuarioActualId : ""
-  )
   const [filtroEstado, setFiltroEstado] = useState<string>("TODOS")
   const [busqueda, setBusqueda] = useState<string>("")
 
@@ -83,7 +91,12 @@ export function CalendarioAgendaView({
   const [comandaPreseleccionada, setComandaPreseleccionada] = useState<string | undefined>()
   const [instalacionSeleccionada, setInstalacionSeleccionada] = useState<IInstalacion | null>(null)
   const [instalacionReprogramar, setInstalacionReprogramar] = useState<IInstalacion | null>(null)
+  const [instalacionAGris, setInstalacionAGris] = useState<IInstalacion | null>(null)
+  const [trabajoSeleccionado, setTrabajoSeleccionado] = useState<ITrabajoAgenda | null>(null)
+  // undefined = cerrado · null = trabajo nuevo
+  const [trabajoAEditar, setTrabajoAEditar] = useState<ITrabajoAgenda | null | undefined>(undefined)
   const puedeAgendar = rolUsuario !== "INSTALACION" && rolUsuario !== "TALLER"
+  const puedeCompletar = rolUsuario !== "TALLER"
 
   // Comanda aprobada sin fecha confirmada: al tocarla en el calendario se agenda con su fecha tentativa
   const abrirAgendar = (comandaId: string) => {
@@ -115,14 +128,6 @@ export function CalendarioAgendaView({
   // Filtrado de instalaciones
   const instalacionesFiltradas = useMemo(() => {
     return instalaciones.filter((inst) => {
-      // Filtro por instalador
-      if (filtroInstalador) {
-        const tieneInstalador = inst.instaladores.some(
-          (i) => i.usuarioId === filtroInstalador
-        )
-        if (!tieneInstalador) return false
-      }
-
       // Filtro por estado
       if (filtroEstado !== "TODOS" && inst.estado !== filtroEstado) {
         return false
@@ -140,15 +145,24 @@ export function CalendarioAgendaView({
 
       return true
     })
-  }, [instalaciones, filtroInstalador, filtroEstado, busqueda])
+  }, [instalaciones, filtroEstado, busqueda])
 
-  // Filtrado de bloqueos por instalador
-  const bloqueosFiltrados = useMemo(() => {
-    return bloqueos.filter((b) => {
-      if (!filtroInstalador) return true
-      return !b.usuarioId || b.usuarioId === filtroInstalador
+  const trabajosFiltrados = useMemo(() => {
+    const q = busqueda.toLowerCase().trim()
+    return trabajos.filter((t) => {
+      if (filtroEstado !== "TODOS" && t.estado !== filtroEstado) return false
+      return !q || `${t.cliente.nombre} ${t.cliente.localidad ?? ""} ${t.tipo}`.toLowerCase().includes(q)
     })
-  }, [bloqueos, filtroInstalador])
+  }, [trabajos, filtroEstado, busqueda])
+
+  // Hoja de ruta: instalaciones y trabajos juntos, por día y hora
+  const itinerario = useMemo(
+    () =>
+      [...instalacionesFiltradas, ...trabajosFiltrados].sort(
+        (a, b) => a.fecha.localeCompare(b.fecha) || (a.horaInicio ?? "").localeCompare(b.horaInicio ?? "")
+      ),
+    [instalacionesFiltradas, trabajosFiltrados]
+  )
 
   // Helpers para generar días del mes
   const diasDelMes = useMemo(() => {
@@ -209,7 +223,7 @@ export function CalendarioAgendaView({
     const fechaKey = fecha.toISOString().split("T")[0]
 
     const insts = instalacionesFiltradas.filter((i) => i.fecha.split("T")[0] === fechaKey)
-    const blqs = bloqueosFiltrados.filter((b) => b.fecha.split("T")[0] === fechaKey)
+    const blqs = bloqueos.filter((b) => b.fecha.split("T")[0] === fechaKey)
     // Fechas tentativas (gris): comandas aprobadas sin agendar, en su fecha de entrega
     const tentativas =
       filtroEstado === "TODOS" || filtroEstado === "TENTATIVA"
@@ -220,8 +234,16 @@ export function CalendarioAgendaView({
           })
         : []
 
-    return { insts: filtroEstado === "TENTATIVA" ? [] : insts, blqs, tentativas }
+    const trabs = trabajosFiltrados.filter((t) => t.fecha.split("T")[0] === fechaKey)
+
+    return { insts: filtroEstado === "TENTATIVA" ? [] : insts, blqs, tentativas, trabs }
   }
+
+  const tarjetaTrabajo = (t: ITrabajoAgenda) => (
+    <div key={t.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+      <TrabajoFicha trabajo={t} puedeEditar={puedeAgendar} puedeCompletar={puedeCompletar} onEditar={setTrabajoAEditar} />
+    </div>
+  )
 
   // Título del período según la vista
   const tituloPeriodo = useMemo(() => {
@@ -323,8 +345,19 @@ export function CalendarioAgendaView({
             Bloquear Horario
           </button>
 
+          {puedeAgendar && (
+            <button
+              onClick={() => setTrabajoAEditar(null)}
+              title="Arreglo, tapizado, reinstalación u otro trabajo sin comanda"
+              className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition-colors shadow-2xs"
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              Trabajo sin comanda
+            </button>
+          )}
+
           {/* Botón Agendar Colocación */}
-          {rolUsuario !== "INSTALACION" && (
+          {puedeAgendar && (
             <button
               onClick={() => {
                 setComandaPreseleccionada(undefined)
@@ -341,24 +374,6 @@ export function CalendarioAgendaView({
 
       {/* Barra de Filtros secundarios */}
       <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 text-xs">
-        {/* Filtro por Instalador */}
-        <div className="flex items-center gap-1.5">
-          <Users className="h-3.5 w-3.5 text-slate-400" />
-          <span className="text-slate-500 font-medium">Instalador:</span>
-          <select
-            value={filtroInstalador}
-            onChange={(e) => setFiltroInstalador(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 py-1 px-2 text-slate-800 focus:border-indigo-500 focus:outline-hidden"
-          >
-            <option value="">Todos los instaladores</option>
-            {instaladores.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
         {/* Filtro por Estado */}
         <div className="flex items-center gap-1.5">
           <Filter className="h-3.5 w-3.5 text-slate-400" />
@@ -396,6 +411,7 @@ export function CalendarioAgendaView({
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />Normal</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-red-500" />Urgente / adelantada</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />Instalada en parte (falta la vuelta)</span>
+        <span className="flex items-center gap-1.5"><Wrench className="h-3 w-3" />Trabajo sin comanda</span>
         {puedeAgendar && <span className="text-slate-400 font-normal">Tocá una tentativa para agendarla.</span>}
       </div>
 
@@ -416,7 +432,7 @@ export function CalendarioAgendaView({
               {/* Grilla de celdas del mes */}
               <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
                 {diasDelMes.map(({ fecha, esMesActual }, idx) => {
-                  const { insts, blqs, tentativas } = getEventosPorFecha(fecha)
+                  const { insts, blqs, tentativas, trabs } = getEventosPorFecha(fecha)
                   const fechaKey = fecha.toISOString().split("T")[0]
                   const esHoy = fechaKey === hoyStr
 
@@ -439,9 +455,9 @@ export function CalendarioAgendaView({
                         >
                           {fecha.getDate()}
                         </span>
-                        {(insts.length > 0 || blqs.length > 0 || tentativas.length > 0) && (
+                        {insts.length + blqs.length + tentativas.length + trabs.length > 0 && (
                           <span className="text-[10px] text-slate-400 font-semibold">
-                            {insts.length + blqs.length + tentativas.length} ev.
+                            {insts.length + blqs.length + tentativas.length + trabs.length} ev.
                           </span>
                         )}
                       </div>
@@ -471,6 +487,23 @@ export function CalendarioAgendaView({
                             {inst.estado === "PARCIAL" && "½ "}
                             <span className="font-mono">{inst.horaInicio || "S/H"}</span>{" "}
                             <span>{inst.comanda.cliente.nombre}</span>
+                          </button>
+                        ))}
+
+                        {/* Trabajos sin comanda */}
+                        {trabs.map((t) => (
+                          <button
+                            key={t.id}
+                            onClick={() => setTrabajoSeleccionado(t)}
+                            title={`${t.tipo}: ${t.descripcion}`}
+                            className={`flex w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-left text-[10px] font-bold shadow-2xs ${colorTrabajo(t)}`}
+                          >
+                            <Wrench className="h-2.5 w-2.5 shrink-0" />
+                            <span className="truncate">
+                              {t.estado === "COMPLETADA" && "✔ "}
+                              {t.horaInicio && <span className="font-mono">{t.horaInicio} </span>}
+                              {t.cliente.nombre}
+                            </span>
                           </button>
                         ))}
 
@@ -522,7 +555,7 @@ export function CalendarioAgendaView({
 
               <div className="grid grid-cols-7 divide-x divide-slate-100 min-h-[400px]">
                 {diasDeLaSemana.map((dia, idx) => {
-                  const { insts, blqs, tentativas } = getEventosPorFecha(dia)
+                  const { insts, blqs, tentativas, trabs } = getEventosPorFecha(dia)
                   const diaKey = dia.toISOString().split("T")[0]
                   const esHoy = diaKey === hoyStr
 
@@ -572,6 +605,24 @@ export function CalendarioAgendaView({
                             {inst.comanda.cliente.localidad || "Sin localidad"}
                           </p>
                         </div>
+                      ))}
+
+                      {/* Trabajos sin comanda */}
+                      {trabs.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setTrabajoSeleccionado(t)}
+                          className={`w-full space-y-0.5 rounded-xl border p-2.5 text-left ${colorTrabajo(t)}`}
+                        >
+                          <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide">
+                            <Wrench className="h-3 w-3 shrink-0" /> {t.tipo}
+                          </span>
+                          <span className="block text-xs font-bold line-clamp-1">{t.cliente.nombre}</span>
+                          <span className="block text-[11px]">
+                            {t.estado === "TENTATIVA" ? "Tentativa" : t.horaInicio || "Sin horario"}
+                          </span>
+                        </button>
                       ))}
 
                       {/* Fechas tentativas (gris) */}
@@ -639,6 +690,7 @@ export function CalendarioAgendaView({
 
             {/* Instalaciones del día */}
             {getEventosPorFecha(fechaActual).insts.length === 0 &&
+            getEventosPorFecha(fechaActual).trabs.length === 0 &&
             getEventosPorFecha(fechaActual).blqs.length === 0 ? (
               <div className="py-12 text-center text-slate-400 text-xs">
                 No hay actividades programadas para este día.
@@ -648,6 +700,7 @@ export function CalendarioAgendaView({
                 <InstaladorItinerarioCard key={inst.id} instalacion={inst} />
               ))
             )}
+            {getEventosPorFecha(fechaActual).trabs.map(tarjetaTrabajo)}
           </div>
         </div>
       )}
@@ -665,19 +718,19 @@ export function CalendarioAgendaView({
               </p>
             </div>
             <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700">
-              {instalacionesFiltradas.length} total
+              {itinerario.length} total
             </span>
           </div>
 
-          {instalacionesFiltradas.length === 0 ? (
+          {itinerario.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-xs text-slate-400">
               No se encontraron instalaciones con los filtros seleccionados.
             </div>
           ) : (
             <div className="space-y-3">
-              {instalacionesFiltradas.map((inst) => (
-                <InstaladorItinerarioCard key={inst.id} instalacion={inst} />
-              ))}
+              {itinerario.map((ev) =>
+                "comanda" in ev ? <InstaladorItinerarioCard key={ev.id} instalacion={ev} /> : tarjetaTrabajo(ev)
+              )}
             </div>
           )}
         </div>
@@ -723,7 +776,7 @@ export function CalendarioAgendaView({
                     instalacionSeleccionada.horaInicio,
                     instalacionSeleccionada.horaFin
                   )}{" "}
-                  — {new Date(instalacionSeleccionada.fecha).toLocaleDateString("es-AR")}
+                  — {formatearFechaAgenda(instalacionSeleccionada.fecha)}
                 </p>
               </div>
 
@@ -785,7 +838,7 @@ export function CalendarioAgendaView({
               </div>
             </div>
 
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <Link
                 href={`/instalaciones/${instalacionSeleccionada.id}`}
                 className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition-colors shadow-xs"
@@ -807,6 +860,20 @@ export function CalendarioAgendaView({
                 </button>
               )}
 
+              {puedeAgendar && instalacionSeleccionada.estado !== "CANCELADA" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInstalacionAGris(instalacionSeleccionada)
+                    setInstalacionSeleccionada(null)
+                  }}
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {instalacionSeleccionada.estado === "COMPLETADA" ? "Falta algo / rehacer" : "Volver a gris"}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setInstalacionSeleccionada(null)}
@@ -817,6 +884,43 @@ export function CalendarioAgendaView({
             </div>
           </div>
         </div>
+      )}
+
+      {instalacionAGris && (
+        <VolverTentativaModal
+          key={instalacionAGris.id}
+          instalacion={instalacionAGris}
+          onCerrar={() => setInstalacionAGris(null)}
+        />
+      )}
+
+      {/* Trabajo sin comanda: ficha y alta / modificación */}
+      {trabajoSeleccionado && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <button
+              type="button"
+              aria-label="Cerrar"
+              onClick={() => setTrabajoSeleccionado(null)}
+              className="absolute right-4 top-4 p-1 font-bold text-slate-400 hover:text-slate-600"
+            >
+              ✕
+            </button>
+            <TrabajoFicha
+              trabajo={trabajoSeleccionado}
+              puedeEditar={puedeAgendar}
+              puedeCompletar={puedeCompletar}
+              onEditar={(t) => {
+                setTrabajoSeleccionado(null)
+                setTrabajoAEditar(t)
+              }}
+              onListo={() => setTrabajoSeleccionado(null)}
+            />
+          </div>
+        </div>
+      )}
+      {trabajoAEditar !== undefined && (
+        <TrabajoModal clientes={clientes} trabajo={trabajoAEditar} onCerrar={() => setTrabajoAEditar(undefined)} />
       )}
 
       {/* Modal para agendar nueva instalación (key: arranca de cero con la comanda elegida) */}
@@ -855,6 +959,13 @@ export function CalendarioAgendaView({
       />
     </div>
   )
+}
+
+/** Trabajo sin comanda: mismos colores, y gris si es tentativo */
+function colorTrabajo(t: ITrabajoAgenda): string {
+  if (t.estado === "TENTATIVA") return "border-dashed border-slate-400 bg-slate-100 text-slate-600"
+  if (t.estado === "COMPLETADA") return "bg-emerald-50 text-emerald-700 border-emerald-300 opacity-75"
+  return t.urgente ? "bg-red-100 text-red-800 border-red-400" : "bg-emerald-100 text-emerald-800 border-emerald-400"
 }
 
 /** Color del evento: verde normal, rojo urgente, ámbar instalada en parte */

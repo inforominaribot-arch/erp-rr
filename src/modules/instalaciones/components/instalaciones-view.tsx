@@ -5,13 +5,15 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Factory, PanelRightOpen, PanelRightClose } from "lucide-react"
+import { Factory, Scissors, PanelRightOpen, PanelRightClose } from "lucide-react"
 import type {
   IInstalacion,
   IComandaPendienteAgenda,
   IInstalador,
   IBloqueoAgenda,
   MetricasInstalaciones,
+  IClienteInstalacion,
+  ITrabajoAgenda,
 } from "../types"
 import { InstalacionKPIs } from "./instalacion-kpis"
 import { CalendarioAgendaView } from "./calendario-agenda-view"
@@ -24,6 +26,8 @@ interface Props {
   instaladores: IInstalador[]
   bloqueos: IBloqueoAgenda[]
   metricas: MetricasInstalaciones
+  trabajos: ITrabajoAgenda[]
+  clientes: IClienteInstalacion[]
   usuarioActualId?: string
   rolUsuario?: string
 }
@@ -34,6 +38,8 @@ export function InstalacionesView({
   instaladores,
   bloqueos,
   metricas,
+  trabajos,
+  clientes,
   usuarioActualId,
   rolUsuario,
 }: Props) {
@@ -75,6 +81,16 @@ export function InstalacionesView({
             </Link>
           )}
 
+          {rolUsuario !== "INSTALACION" && rolUsuario !== "TALLER" && (
+            <Link
+              href="/instalaciones/rehechas"
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
+            >
+              <Scissors className="h-4 w-4 text-slate-400" />
+              Cortinas rehechas
+            </Link>
+          )}
+
           {/* Botón para alternar visibilidad del panel de pendientes */}
           <button
             onClick={() => setPanelPendientesVisible(!panelPendientesVisible)}
@@ -111,6 +127,8 @@ export function InstalacionesView({
             comandasPendientes={comandasPendientes}
             instaladores={instaladores}
             bloqueos={bloqueos}
+            trabajos={trabajos}
+            clientes={clientes}
             usuarioActualId={usuarioActualId}
             rolUsuario={rolUsuario}
           />

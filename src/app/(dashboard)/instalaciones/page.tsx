@@ -8,6 +8,8 @@ import {
   obtenerInstaladoresDisponibles,
   obtenerBloqueosAgenda,
   obtenerMetricasAgenda,
+  obtenerTrabajos,
+  obtenerClientesAgenda,
 } from "@/modules/instalaciones/queries"
 import { InstalacionesView } from "@/modules/instalaciones/components/instalaciones-view"
 
@@ -21,6 +23,8 @@ export default async function InstalacionesPage() {
     instaladores,
     bloqueos,
     metricas,
+    trabajos,
+    clientes,
   ] = await Promise.all([
     obtenerUsuarioActual(),
     obtenerInstalaciones(),
@@ -28,6 +32,8 @@ export default async function InstalacionesPage() {
     obtenerInstaladoresDisponibles(),
     obtenerBloqueosAgenda(),
     obtenerMetricasAgenda(),
+    obtenerTrabajos(),
+    obtenerClientesAgenda(),
   ])
 
   return (
@@ -38,6 +44,8 @@ export default async function InstalacionesPage() {
         instaladores={instaladores}
         bloqueos={bloqueos}
         metricas={metricas}
+        trabajos={trabajos}
+        clientes={clientes}
         usuarioActualId={usuario?.id}
         rolUsuario={usuario?.rol}
       />

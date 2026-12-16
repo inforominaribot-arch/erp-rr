@@ -83,6 +83,7 @@ export type MetodoCalculoRS =
   | "PT_SOLO_TELA"
   | "PT_PROYECCION"
   | "TRADICIONAL"
+  | "FORMULA"
 
 /** Celda de una tabla por medida con su precio (MagicRoll) */
 export interface ICeldaPrecioMedida extends ICeldaMosquitero {
@@ -146,6 +147,28 @@ export const lineaDesgloseSchema = z.object({
 })
 export type LineaDesglose = z.infer<typeof lineaDesgloseSchema>
 
+/**
+ * Lo que se cargó en las pestañas de fórmula directa de la calculadora (Roller RS, Hunter Douglas, MG / Manual).
+ * Al volver a abrir la calculadora aparece esto mismo.
+ */
+export const formulaDirectaSchema = z.discriminatedUnion("tipo", [
+  z.object({
+    tipo: z.literal("ROLLER_RS"),
+    precioTelaM2: z.number().min(0),
+    precioSistema: z.number().min(0),
+    precioZocalo: z.number().min(0),
+    precioInstalacion: z.number().min(0),
+  }),
+  z.object({
+    tipo: z.literal("HUNTER_DOUGLAS"),
+    precioUSD: z.number().min(0),
+    cotizacionUSD: z.number().min(0),
+    precioInstalacion: z.number().min(0),
+  }),
+  z.object({ tipo: z.literal("DIRECTO_MG"), precio: z.number().min(0) }),
+])
+export type FormulaDirecta = z.infer<typeof formulaDirectaSchema>
+
 export const calculoPrecioSchema = z.object({
   metodo: z.enum([
     "RS_ROLLER",
@@ -161,6 +184,8 @@ export const calculoPrecioSchema = z.object({
     "PT_SOLO_TELA",
     "PT_PROYECCION",
     "TRADICIONAL",
+    // Fila sin lista: el precio sale solo de la fórmula directa
+    "FORMULA",
   ]),
   entrada: entradaCalculoSchema.default({}),
   opciones: opcionesCalculoSchema.default({}),
@@ -175,6 +200,8 @@ export const calculoPrecioSchema = z.object({
   calculadoEn: z.string().max(40).optional(),
   /** Cortina tradicional: telas, riel / barral, accesorios y precios cargados en la calculadora */
   tradicional: configTradicionalSchema.optional(),
+  /** Última fórmula directa aplicada (si el precio no salió de la lista ni de la tradicional) */
+  formulaDirecta: formulaDirectaSchema.optional(),
 })
 export type CalculoPrecio = z.infer<typeof calculoPrecioSchema>
 
@@ -730,6 +757,7 @@ export function recalcularFila(
   preciosPT: IPrecioInsumoPT[] = []
 ): ResultadoCalculoRS | null {
   const calc = fila.calculoPrecio
+  if (calc.metodo === "FORMULA") return null
   if (calc.metodo === "TRADICIONAL") {
     if (!calc.tradicional) return null
     const r = calcularTradicional(fila.ancho, fila.alto, calc.tradicional)

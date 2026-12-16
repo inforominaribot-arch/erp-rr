@@ -7,6 +7,7 @@ import {
   obtenerInstaladoresDisponibles,
   obtenerBloqueosAgenda,
 } from "@/modules/instalaciones/queries"
+import { tienePermisoModuloInstalaciones } from "@/modules/instalaciones/lib/auth"
 import { InstalacionDetalleView } from "@/modules/instalaciones/components/instalacion-detalle-view"
 
 export const dynamic = "force-dynamic"
@@ -18,10 +19,11 @@ interface Props {
 export default async function InstalacionDetallePage({ params }: Props) {
   const { id } = await params
 
-  const [instalacion, instaladores, bloqueos] = await Promise.all([
+  const [instalacion, instaladores, bloqueos, permiso] = await Promise.all([
     obtenerInstalacionPorId(id),
     obtenerInstaladoresDisponibles(),
     obtenerBloqueosAgenda(),
+    tienePermisoModuloInstalaciones("agendar"),
   ])
 
   if (!instalacion) {
@@ -34,6 +36,7 @@ export default async function InstalacionDetallePage({ params }: Props) {
         instalacion={instalacion}
         instaladores={instaladores}
         bloqueos={bloqueos}
+        puedeAgendar={permiso.permitido}
       />
     </div>
   )

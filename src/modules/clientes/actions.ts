@@ -182,6 +182,7 @@ export async function eliminarCliente(id: string): Promise<ActionResponse<void>>
           select: {
             mediciones: true,
             presupuestos: true,
+            trabajos: true,
           },
         },
       },
@@ -196,6 +197,10 @@ export async function eliminarCliente(id: string): Promise<ActionResponse<void>>
         success: false,
         error: `No es posible eliminar el cliente porque posee ${cliente._count.mediciones} medición/es y ${cliente._count.presupuestos} presupuesto/s asociados.`,
       }
+    }
+
+    if (cliente._count.trabajos > 0) {
+      return { success: false, error: "No es posible eliminar el cliente porque tiene trabajos en la agenda de instalaciones." }
     }
 
     await prisma.cliente.delete({

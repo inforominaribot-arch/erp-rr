@@ -169,6 +169,11 @@ export function StockCatalogoGrid({
                     {prod.nombre}
                   </h3>
 
+                  {prod.telaClave && (
+                    <span className="block text-[11px] font-medium text-indigo-600">
+                      Tela: {prod.telaNombre} · {prod.telaColor}
+                    </span>
+                  )}
                   {prod.descripcion && (
                     <p
                       className="mt-1 line-clamp-1 text-[11px] text-slate-500"

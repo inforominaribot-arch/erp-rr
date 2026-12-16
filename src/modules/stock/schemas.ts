@@ -6,6 +6,14 @@ import { z } from "zod"
 export const UNIDADES_PRODUCTO = ["unidad", "metro", "metro2", "kg"] as const
 export const TIPOS_MOVIMIENTO = ["INGRESO", "EGRESO", "AJUSTE"] as const
 
+/** Tela de las listas de precios (y color) a la que corresponde el insumo */
+export const telaVinculadaSchema = z.object({
+  telaClave: z.string().trim().min(1).max(200),
+  telaNombre: z.string().trim().min(1).max(200),
+  telaColor: z.string().trim().min(1, "Poné el color de la tela").max(80),
+})
+export type TelaVinculada = z.infer<typeof telaVinculadaSchema>
+
 export const productoSchema = z.object({
   codigo: z
     .string()
@@ -47,6 +55,10 @@ export const productoSchema = z.object({
     .nullable()
     .transform((val) => (val && val.trim() !== "" ? val.trim() : null)),
   activo: z.boolean().default(true),
+  /** undefined = no tocar · null = sin vincular */
+  tela: telaVinculadaSchema.nullable().optional(),
+}).refine((p) => !p.tela || p.unidadMedida === "metro", {
+  message: "Para descontar la tela de los presupuestos, el insumo tiene que estar en metros lineales",
 })
 
 export type ProductoInput = z.infer<typeof productoSchema>
@@ -81,6 +93,7 @@ export const itemRemitoSchema = z.object({
         .nullable()
         .transform((v) => (v ? v.toUpperCase() : null)),
       unidadMedida: z.enum(["unidad", "metro", "metro2", "kg"]),
+      tela: telaVinculadaSchema.nullable().optional(),
     })
     .optional()
     .nullable(),

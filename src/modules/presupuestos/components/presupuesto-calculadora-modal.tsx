@@ -35,6 +35,7 @@ import type { IPrecioInsumoPT } from "../lib/toldo-pergola"
 import {
   recalcularFila,
   type CalculoPrecio,
+  type FormulaDirecta,
   type ICeldaPrecioMedida,
   type IItemListaCalculo,
   type OpcionesCalculo,
@@ -51,11 +52,13 @@ export type TipoCalculo =
 interface PresupuestoCalculadoraModalProps {
   abierto: boolean
   onCerrar: () => void
-  /** calculo: el cálculo con la lista (pestaña Lista RS) o null si se usó otra fórmula */
-  onAplicarPrecio: (precioUnitario: number, calculo?: CalculoPrecio | null) => void
+  /** calculo: todo lo cargado en la calculadora (queda en la fila para volver a abrirla igual) · medidas: las que se usaron */
+  onAplicarPrecio: (precioUnitario: number, calculo: CalculoPrecio, medidas: { ancho: number; alto: number }) => void
   anchoInicial?: number
   altoInicial?: number
   cantidadInicial?: number
+  /** Precio unitario que tiene la fila (para la pestaña MG / Manual) */
+  precioInicial?: number
   descripcionInicial?: string
   /** Cálculo guardado de la fila (si la fila se calcula con la lista RS) */
   calculoInicial?: CalculoPrecio | null
@@ -82,6 +85,7 @@ export function PresupuestoCalculadoraModal({
   anchoInicial = 2.0,
   altoInicial = 2.2,
   cantidadInicial = 1,
+  precioInicial = 0,
   descripcionInicial = "",
   calculoInicial = null,
   listaRS = [],
@@ -103,7 +107,10 @@ export function PresupuestoCalculadoraModal({
     calculoInicial?.metodo === "PT_SOLO_TELA" ||
     calculoInicial?.metodo === "PT_PROYECCION"
   const conListaRS =
-    Boolean(calculoInicial) && !esTrad && (esPT ? preciosPT.length > 0 : esMG ? tablaMG.length > 0 : listaRS.length > 0)
+    Boolean(calculoInicial) && !esTrad && calculoInicial?.metodo !== "FORMULA" && (esPT ? preciosPT.length > 0 : esMG ? tablaMG.length > 0 : listaRS.length > 0)
+  const directa = calculoInicial?.formulaDirecta
+  const rsGuardado = directa?.tipo === "ROLLER_RS" ? directa : null
+  const hdGuardado = directa?.tipo === "HUNTER_DOUGLAS" ? directa : null
   // Dimensiones base
   const [ancho, setAncho] = useState<number>(anchoInicial)
   const [alto, setAlto] = useState<number>(altoInicial)
@@ -111,6 +118,8 @@ export function PresupuestoCalculadoraModal({
 
   // Determinar pestaña sugerida según descripción y medidas
   const sugerirTipo = (): TipoCalculo => {
+    // Lo último que se aplicó fue una fórmula directa: se abre ahí
+    if (directa) return directa.tipo
     if (conListaRS) return "LISTA_RS"
     if (esTrad && calculoInicial?.tradicional) {
       return calculoInicial.tradicional.modo === "INVERTIDO" ? "TRADICIONAL_INVERTIDO" : "TRADICIONAL_ESTANDAR"
@@ -194,24 +203,24 @@ export function PresupuestoCalculadoraModal({
   const resultadoTrad = calcularTradicional(ancho, alto, cfgTradActual)
 
   // 3. Estado Roller RS
-  const [rsPrecioTelaM2, setRsPrecioTelaM2] = useState(35000)
+  const [rsPrecioTelaM2, setRsPrecioTelaM2] = useState(rsGuardado?.precioTelaM2 ?? 35000)
   const [rsPrecioSistema, setRsPrecioSistema] = useState(
-    VALORES_DEFECTO_PRECIOS.precioSistemaMetroRS
+    rsGuardado?.precioSistema ?? VALORES_DEFECTO_PRECIOS.precioSistemaMetroRS
   )
-  const [rsPrecioZocalo, setRsPrecioZocalo] = useState(0)
+  const [rsPrecioZocalo, setRsPrecioZocalo] = useState(rsGuardado?.precioZocalo ?? 0)
   const [rsPrecioInstalacion, setRsPrecioInstalacion] = useState(
-    VALORES_DEFECTO_PRECIOS.precioInstalacionRS
+    rsGuardado?.precioInstalacion ?? VALORES_DEFECTO_PRECIOS.precioInstalacionRS
   )
 
   // 4. Estado Hunter Douglas
-  const [hdPrecioUSD, setHdPrecioUSD] = useState(300)
-  const [hdCotizacionUSD, setHdCotizacionUSD] = useState(cotizacionHD)
+  const [hdPrecioUSD, setHdPrecioUSD] = useState(hdGuardado?.precioUSD ?? 300)
+  const [hdCotizacionUSD, setHdCotizacionUSD] = useState(hdGuardado?.cotizacionUSD ?? cotizacionHD)
   const [hdPrecioInstalacion, setHdPrecioInstalacion] = useState(
-    VALORES_DEFECTO_PRECIOS.precioInstalacionHD
+    hdGuardado?.precioInstalacion ?? VALORES_DEFECTO_PRECIOS.precioInstalacionHD
   )
 
   // 5. Estado Directo MG / Manual
-  const [precioDirecto, setPrecioDirecto] = useState(150000)
+  const [precioDirecto, setPrecioDirecto] = useState(directa?.tipo === "DIRECTO_MG" ? directa.precio : precioInicial || 150000)
 
   // 6. Lista de precios RS (opciones elegidas: tela, color, zócalo, caño, motor...)
   const [opcionesRS, setOpcionesRS] = useState<OpcionesCalculo>(calculoInicial?.opciones ?? {})
@@ -267,8 +276,25 @@ export function PresupuestoCalculadoraModal({
     desgloseTexto = "Precio cargado directamente sin fórmula de cálculo."
   }
 
-  /** Cálculo con la lista para guardar en la fila (al aplicar desde la pestaña Lista RS) */
-  function calculoParaAplicar(): CalculoPrecio | null {
+  /** Lo cargado en una pestaña de fórmula directa */
+  function formulaDirecta(): FormulaDirecta {
+    if (tipo === "ROLLER_RS") {
+      return {
+        tipo,
+        precioTelaM2: rsPrecioTelaM2,
+        precioSistema: rsPrecioSistema,
+        precioZocalo: rsPrecioZocalo,
+        precioInstalacion: rsPrecioInstalacion,
+      }
+    }
+    if (tipo === "HUNTER_DOUGLAS") {
+      return { tipo, precioUSD: hdPrecioUSD, cotizacionUSD: hdCotizacionUSD, precioInstalacion: hdPrecioInstalacion }
+    }
+    return { tipo: "DIRECTO_MG", precio: precioDirecto }
+  }
+
+  /** Cálculo para guardar en la fila, con todo lo que se cargó */
+  function calculoParaAplicar(): CalculoPrecio {
     if (tipo === "TRADICIONAL_ESTANDAR" || tipo === "TRADICIONAL_INVERTIDO") {
       return {
         metodo: "TRADICIONAL",
@@ -284,9 +310,33 @@ export function PresupuestoCalculadoraModal({
         tradicional: cfgTradActual,
       }
     }
-    if (tipo !== "LISTA_RS" || !calculoInicial || !resultadoRS) return null
+    if (tipo !== "LISTA_RS" || !calculoInicial || !resultadoRS) {
+      // La fila que se calculaba con la lista o como tradicional conserva esos datos, con el precio corregido
+      if (calculoInicial && calculoInicial.metodo !== "FORMULA") {
+        return {
+          ...calculoInicial,
+          precioManual: true,
+          avisoActualizacion: null,
+          formulaDirecta: formulaDirecta(),
+        }
+      }
+      return {
+        metodo: "FORMULA",
+        entrada: {},
+        opciones: {},
+        desglose: [],
+        formula: desgloseTexto.slice(0, 300),
+        precioCalculado: precioCalculadoUnitario,
+        precioManual: false,
+        avisos: [],
+        avisoActualizacion: null,
+        calculadoEn: new Date().toISOString(),
+        formulaDirecta: formulaDirecta(),
+      }
+    }
     return {
       ...calculoInicial,
+      formulaDirecta: undefined,
       opciones: resultadoRS.opciones,
       desglose: resultadoRS.desglose,
       formula: resultadoRS.formula,
@@ -698,7 +748,7 @@ export function PresupuestoCalculadoraModal({
                 ((tipo === "TRADICIONAL_ESTANDAR" || tipo === "TRADICIONAL_INVERTIDO") && resultadoTrad.precio === null)
               }
               onClick={() => {
-                onAplicarPrecio(precioCalculadoUnitario, calculoParaAplicar())
+                onAplicarPrecio(precioCalculadoUnitario, calculoParaAplicar(), { ancho, alto })
                 // La cotización HD que se usó queda para los próximos presupuestos
                 if (tipo === "HUNTER_DOUGLAS" && hdCotizacionUSD > 0 && hdCotizacionUSD !== cotizacionHD) {
                   onCotizacionHDCambiada?.(hdCotizacionUSD)

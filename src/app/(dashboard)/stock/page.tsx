@@ -8,6 +8,8 @@ import {
   obtenerMetricasStock,
   obtenerProveedoresActivos,
 } from "@/modules/stock/queries"
+import { obtenerTelasTradicional } from "@/modules/presupuestos/queries"
+import { catalogoTelasStock } from "@/modules/stock/lib/telas-stock"
 import { StockView } from "@/modules/stock/components/stock-view"
 import { ShieldAlert } from "lucide-react"
 
@@ -33,11 +35,12 @@ export default async function StockPage() {
     )
   }
 
-  const [productos, movimientos, metricas, proveedores] = await Promise.all([
+  const [productos, movimientos, metricas, proveedores, telas] = await Promise.all([
     obtenerProductos(undefined, !auth.puedeVerCostos),
     obtenerMovimientosStock(),
     obtenerMetricasStock(!auth.puedeVerCostos),
     obtenerProveedoresActivos(),
+    obtenerTelasTradicional(),
   ])
 
   return (
@@ -47,6 +50,7 @@ export default async function StockPage() {
         movimientosIniciales={movimientos}
         metricas={metricas}
         proveedores={proveedores}
+        telas={catalogoTelasStock(telas)}
         puedeAdministrar={auth.puedeAdministrar}
         puedeVerCostos={auth.puedeVerCostos}
         puedeRegistrarRemito={auth.puedeRegistrarRemito}

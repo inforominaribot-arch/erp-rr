@@ -186,37 +186,7 @@ export async function generarComandaDesdePresupuesto(
         },
       })
 
-      // Descuento automático de stock para cada ítem que posea producto vinculado
-      for (const item of itemsParaComanda) {
-        if (item.productoId) {
-          const prod = await tx.producto.findUnique({
-            where: { id: item.productoId },
-          })
-          if (prod) {
-            const stockAnterior = Number(prod.stockActual)
-            const cantEgreso = Number(item.cantidad)
-            const stockNuevo = Math.max(0, stockAnterior - cantEgreso)
-
-            await tx.producto.update({
-              where: { id: prod.id },
-              data: { stockActual: stockNuevo },
-            })
-
-            await tx.movimientoStock.create({
-              data: {
-                productoId: prod.id,
-                tipo: "EGRESO",
-                cantidad: cantEgreso,
-                stockAnterior,
-                stockNuevo,
-                motivo: `Comanda #${comandaCreada.numero} - Fabricación ${item.descripcion} (${presupuesto.cliente.nombre})`,
-                referenciaTipo: "COMANDA",
-                referenciaId: comandaCreada.id,
-              },
-            })
-          }
-        }
-      }
+      // El stock de telas ya se descontó al aceptar el presupuesto (ver presupuestos/lib/descontar-telas.ts)
 
       // Pedidos a proveedor por capa (con proveedor preseleccionado por marca)
       const itemsCreados = await tx.itemComanda.findMany({

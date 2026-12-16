@@ -1410,23 +1410,19 @@ export function PresupuestoForm({
         <PresupuestoCalculadoraModal
           abierto={calculadoraIndex !== null}
           onCerrar={() => setCalculadoraIndex(null)}
-          onAplicarPrecio={(precioUnitarioCalculado, calculo) => {
+          onAplicarPrecio={(precioUnitario, calculoPrecio, medidas) => {
             const indice = calculadoraIndex
+            const { ancho: anchoAntes, alto: altoAntes } = items[indice]
             setItems((prev) =>
               prev.map((it, i) => {
                 if (i !== indice) return it
-                const calculoPrecio =
-                  calculo ??
-                  (it.calculoPrecio
-                    ? {
-                        ...it.calculoPrecio,
-                        precioManual: precioUnitarioCalculado !== it.calculoPrecio.precioCalculado,
-                        avisoActualizacion: null,
-                      }
-                    : null)
-                return conSubtotal({ ...it, precioUnitario: precioUnitarioCalculado, calculoPrecio })
+                // Queda todo lo que se cargó: al volver a abrir la calculadora aparece igual
+                return conSubtotal({ ...it, precioUnitario, calculoPrecio })
               })
             )
+            // Las medidas cambiadas en la calculadora pasan a la fila (y a sus alternativas, como al editarlas ahí)
+            if (medidas.ancho !== anchoAntes) handleActualizarItem(indice, "ancho", medidas.ancho)
+            if (medidas.alto !== altoAntes) handleActualizarItem(indice, "alto", medidas.alto)
           }}
           calculoInicial={items[calculadoraIndex].calculoPrecio ?? null}
           listaRS={listaRS}
@@ -1437,6 +1433,7 @@ export function PresupuestoForm({
           anchoInicial={items[calculadoraIndex].ancho}
           altoInicial={items[calculadoraIndex].alto}
           cantidadInicial={items[calculadoraIndex].cantidad}
+          precioInicial={items[calculadoraIndex].precioUnitario}
           modoCortina={modoDeFila(items[calculadoraIndex])}
           telasTradicional={telasTradicional}
           capaFila={items[calculadoraIndex].capa === "GAZA" || items[calculadoraIndex].capa === "BO" ? (items[calculadoraIndex].capa as "GAZA" | "BO") : null}

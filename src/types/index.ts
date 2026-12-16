@@ -40,7 +40,7 @@ export type EstadoComanda =
 
 export type TipoItemComanda = "FABRICAR" | "PEDIR_PROVEEDOR"
 
-export type EstadoInstalacion = "PROGRAMADA" | "PARCIAL" | "COMPLETADA" | "CANCELADA"
+export type EstadoInstalacion = "TENTATIVA" | "PROGRAMADA" | "PARCIAL" | "COMPLETADA" | "CANCELADA"
 
 export type TipoMovimientoStock = "INGRESO" | "EGRESO" | "AJUSTE"
 
@@ -105,6 +105,7 @@ export const ESTADO_COMANDA_LABELS: Record<EstadoComanda, string> = {
 }
 
 export const ESTADO_INSTALACION_LABELS: Record<EstadoInstalacion, string> = {
+  TENTATIVA: "Tentativa",
   PROGRAMADA: "Programada",
   PARCIAL: "Instalada en parte",
   COMPLETADA: "Completada",

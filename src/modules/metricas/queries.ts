@@ -546,7 +546,7 @@ export async function obtenerMetricasAvanzadas(
     }),
     // Instalaciones del período
     prisma.instalacion.findMany({
-      where: { fecha: { gte: desde, lte: hasta } },
+      where: { fecha: { gte: desde, lte: hasta }, estado: { not: "TENTATIVA" } },
       select: { id: true, fecha: true, estado: true },
     }),
     // Clientes dados de alta en el período

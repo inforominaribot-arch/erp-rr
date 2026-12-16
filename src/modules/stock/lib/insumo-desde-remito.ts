@@ -4,6 +4,8 @@
 // El stock es por color: cada color de una tela es un insumo aparte.
 
 import type { IItemExtraidoRemito } from "../types"
+import { claveTela } from "@/modules/presupuestos/lib/tradicional"
+import { claveStockTienda, type ITelaVinculable } from "./telas-stock"
 
 const normal = (s: string) =>
   s
@@ -21,7 +23,7 @@ const titulo = (s: string) =>
     .replace(/(^|[\s(/-])([a-záéíóúñ])/g, (_, a: string, b: string) => a + b.toUpperCase())
 
 /** "03 IVORY" → "Ivory" (el número de color queda en el código) */
-const colorSinNumero = (c: string) => c.replace(/^\s*\d+\s*[-.]?\s*/, "").trim()
+export const colorSinNumero = (c: string) => c.replace(/^\s*\d+\s*[-.]?\s*/, "").trim()
 
 export function nombreInsumoRemito(it: IItemExtraidoRemito): string {
   const base = (it.nombreArticulo || it.descripcionRemito || "").replace(/^[-\s]+/, "").trim()
@@ -43,6 +45,14 @@ export function codigoInsumoRemito(it: IItemExtraidoRemito): string | null {
     .replace(/[^A-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 50)
+}
+
+/** Tela de las listas que se llama igual que el artículo del remito (si no hay una igual, se elige a mano). */
+export function telaInsumoRemito(it: IItemExtraidoRemito, telas: ITelaVinculable[]) {
+  const clave = claveStockTienda(claveTela(it.nombreArticulo))
+  const tela = it.nombreArticulo ? telas.find((t) => t.clave === clave) : undefined
+  if (!tela) return null
+  return { telaClave: tela.clave, telaNombre: tela.nombre, telaColor: it.color ? titulo(colorSinNumero(it.color)) : "" }
 }
 
 export function unidadInsumoRemito(it: IItemExtraidoRemito): "unidad" | "metro" | "metro2" | "kg" {

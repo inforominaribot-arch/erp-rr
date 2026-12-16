@@ -9,6 +9,7 @@ import type { ActionResponse } from "@/types"
 import { tienePermisoModuloStock } from "./lib/auth"
 import {
   productoSchema,
+  telaVinculadaSchema,
   movimientoManualSchema,
   ingresoRemitoSchema,
   importarFilaCSVStockSchema,
@@ -60,6 +61,7 @@ export async function crearProducto(
           precio: validado.precio,
           imagen: validado.imagen,
           activo: validado.activo,
+          ...validado.tela,
         },
       })
 
@@ -99,6 +101,9 @@ export async function crearProducto(
         creadoEn: resultado.creadoEn.toISOString(),
         actualizadoEn: resultado.actualizadoEn.toISOString(),
         estadoStock: "NORMAL",
+        telaClave: resultado.telaClave,
+        telaNombre: resultado.telaNombre,
+        telaColor: resultado.telaColor,
       },
     }
   } catch (error: any) {
@@ -141,7 +146,21 @@ export async function actualizarProducto(
       }
     }
 
+    let tela: { telaClave: string | null; telaNombre: string | null; telaColor: string | null } | undefined
+    if (input.tela !== undefined) {
+      const val = telaVinculadaSchema.nullable().safeParse(input.tela)
+      if (!val.success) return { success: false, error: val.error.issues[0].message }
+      if (val.data && (input.unidadMedida ?? productoActual.unidadMedida) !== "metro") {
+        return {
+          success: false,
+          error: "Para descontar la tela de los presupuestos, el insumo tiene que estar en metros lineales.",
+        }
+      }
+      tela = val.data ?? { telaClave: null, telaNombre: null, telaColor: null }
+    }
+
     const dataActualizar: any = {
+      ...tela,
       ...(input.codigo !== undefined && { codigo: input.codigo }),
       ...(input.nombre !== undefined && { nombre: input.nombre }),
       ...(input.descripcion !== undefined && { descripcion: input.descripcion }),
@@ -175,6 +194,9 @@ export async function actualizarProducto(
         creadoEn: resultado.creadoEn.toISOString(),
         actualizadoEn: resultado.actualizadoEn.toISOString(),
         estadoStock: "NORMAL",
+        telaClave: resultado.telaClave,
+        telaNombre: resultado.telaNombre,
+        telaColor: resultado.telaColor,
       },
     }
   } catch (error: any) {
@@ -258,6 +280,7 @@ export async function registrarIngresoRemito(
                 nombre: n.nombre,
                 codigo: n.codigo,
                 unidadMedida: n.unidadMedida,
+                ...(n.unidadMedida === "metro" ? n.tela : null),
                 descripcion: `Creado desde el remito Nº ${validado.numeroRemito} (${validado.proveedorNombre})`,
               },
             })

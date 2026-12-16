@@ -72,6 +72,15 @@ async function verificarColisionConBloqueos(
   return null
 }
 
+/** Hay un solo equipo de instalación: se asigna solo, sin elegirlo al agendar. */
+async function idsInstaladores(): Promise<string[]> {
+  const usuarios = await prisma.usuario.findMany({
+    where: { activo: true, rol: "INSTALACION" },
+    select: { id: true },
+  })
+  return usuarios.map((u) => u.id)
+}
+
 // 1. Agendar nueva instalación
 export async function agendarInstalacion(
   input: AgendarInstalacionInput
@@ -87,7 +96,8 @@ export async function agendarInstalacion(
       return { success: false, error: val.error.issues?.[0]?.message || val.error.message || "Datos inválidos" }
     }
 
-    const { comandaId, fecha, horaInicio, horaFin, instaladorIds, notas, urgente } = val.data
+    const { comandaId, fecha, horaInicio, horaFin, notas, urgente } = val.data
+    const instaladorIds = await idsInstaladores()
     const fechaObj = new Date(fecha)
 
     // Validar conflicto con bloqueos de horario
@@ -109,6 +119,11 @@ export async function agendarInstalacion(
 
     if (!comanda) {
       return { success: false, error: "La comanda especificada no existe." }
+    }
+
+    // Había vuelto a gris: se confirma esa misma instalación (conserva lo ya colocado)
+    if (comanda.instalacion?.estado === "TENTATIVA") {
+      return reprogramarInstalacion({ id: comanda.instalacion.id, fecha, horaInicio, horaFin, notas, urgente })
     }
 
     if (comanda.instalacion && comanda.instalacion.estado !== "CANCELADA") {
@@ -180,7 +195,8 @@ export async function reprogramarInstalacion(
       return { success: false, error: val.error.issues?.[0]?.message || val.error.message || "Datos inválidos" }
     }
 
-    const { id, fecha, horaInicio, horaFin, instaladorIds, notas, urgente } = val.data
+    const { id, fecha, horaInicio, horaFin, notas, urgente } = val.data
+    const instaladorIds = await idsInstaladores()
     const fechaObj = new Date(fecha)
 
     // Validar conflicto con bloqueos de agenda

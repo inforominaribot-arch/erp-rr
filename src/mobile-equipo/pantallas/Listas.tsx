@@ -7,8 +7,8 @@ import { TarjetaEvento } from "./TarjetaEvento"
 
 export function ListaInstalaciones({ eventos, onAbrir }: { eventos: IEventoEquipo[]; onAbrir: (e: IEventoEquipo) => void }) {
   const hoy = hoyDia()
-  const agendadas = eventos.filter((e) => e.tipo === "INSTALACION" && (e.estado === "PROGRAMADA" || e.estado === "PARCIAL"))
-  const tentativas = eventos.filter((e) => e.tipo === "TENTATIVA")
+  const agendadas = eventos.filter((e) => e.estado === "PROGRAMADA" || e.estado === "PARCIAL")
+  const tentativas = eventos.filter((e) => e.estado === "TENTATIVA")
   const hechas = eventos.filter((e) => e.estado === "COMPLETADA").reverse()
   const tarjeta = (e: IEventoEquipo) => (
     <TarjetaEvento

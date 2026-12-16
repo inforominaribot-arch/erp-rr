@@ -4,9 +4,10 @@
 // Modal para Agendar o Reprogramar una Instalación
 
 import { useState, useTransition, useMemo } from "react"
-import { Calendar, Clock, AlertCircle, X, Check, AlertTriangle } from "lucide-react"
+import { Calendar, Clock, AlertCircle, X, AlertTriangle } from "lucide-react"
 import type { IComandaPendienteAgenda, IInstalador, IInstalacion, IBloqueoAgenda } from "../types"
 import { agendarInstalacion, reprogramarInstalacion } from "../actions"
+import { cambiarDiaTentativo } from "../actions-agenda"
 
 interface Props {
   abierto: boolean
@@ -49,29 +50,28 @@ export function InstalacionAgendarModal({
   )
   // Color en el calendario: verde (normal) o rojo (urgente / adelantada)
   const [urgente, setUrgente] = useState<boolean>(instalacionParaReprogramar?.urgente ?? false)
+  // Gris: sigue tentativa, solo se cambia el día
+  const [gris, setGris] = useState(false)
   const [horaInicio, setHoraInicio] = useState<string>(
     instalacionParaReprogramar?.horaInicio || "09:00"
   )
   const [horaFin, setHoraFin] = useState<string>(
     instalacionParaReprogramar?.horaFin || "12:00"
   )
-  const [instaladorIds, setInstaladorIds] = useState<string[]>(
-    instalacionParaReprogramar
-      ? instalacionParaReprogramar.instaladores.map((i) => i.usuarioId)
-      : []
-  )
   const [notas, setNotas] = useState<string>(
-    instalacionParaReprogramar?.notas || ""
+    instalacionParaReprogramar?.notas || comandasPendientes.find((c) => c.id === comandaId)?.notasInstalacion || ""
   )
 
   // Verificación en tiempo real de colisión con bloqueos
   const alertaColision = useMemo(() => {
-    if (!fecha || !horaInicio || !horaFin || instaladorIds.length === 0) return null
+    if (gris || !fecha || !horaInicio || !horaFin) return null
 
+    // Hay un solo equipo de instalación: importan los bloqueos generales y los suyos
+    const equipo = instaladores.filter((i) => i.rol === "INSTALACION").map((i) => i.id)
     const bloqueosEnFecha = bloqueos.filter((b) => b.fecha.split("T")[0] === fecha)
 
     for (const b of bloqueosEnFecha) {
-      const colisionaInstalador = !b.usuarioId || instaladorIds.includes(b.usuarioId)
+      const colisionaInstalador = !b.usuarioId || equipo.includes(b.usuarioId)
       const solapamiento = horaInicio < b.horaFin && horaFin > b.horaInicio
 
       if (colisionaInstalador && solapamiento) {
@@ -81,15 +81,9 @@ export function InstalacionAgendarModal({
     }
 
     return null
-  }, [fecha, horaInicio, horaFin, instaladorIds, bloqueos])
+  }, [gris, fecha, horaInicio, horaFin, instaladores, bloqueos])
 
   if (!abierto) return null
-
-  const handleToggleInstalador = (id: string) => {
-    setInstaladorIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    )
-  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -100,24 +94,24 @@ export function InstalacionAgendarModal({
       return
     }
 
-    if (instaladorIds.length === 0) {
-      setError("Debe asignar al menos a un instalador.")
-      return
-    }
-
-    if (horaInicio && horaFin && horaInicio >= horaFin) {
+    if (!gris && horaInicio && horaFin && horaInicio >= horaFin) {
       setError("La hora de inicio debe ser anterior a la hora estimada de fin.")
       return
     }
 
     startTransition(async () => {
+      if (gris) {
+        const res = await cambiarDiaTentativo({ comandaId, fecha })
+        if (res.success) onCerrar()
+        else setError(res.error)
+        return
+      }
       if (esEdicion && instalacionParaReprogramar) {
         const res = await reprogramarInstalacion({
           id: instalacionParaReprogramar.id,
           fecha,
           horaInicio,
           horaFin,
-          instaladorIds,
           notas,
           urgente,
         })
@@ -132,7 +126,6 @@ export function InstalacionAgendarModal({
           fecha,
           horaInicio,
           horaFin,
-          instaladorIds,
           notas,
           urgente,
         })
@@ -146,6 +139,9 @@ export function InstalacionAgendarModal({
   }
 
   const comandaSeleccionada = comandasPendientes.find((c) => c.id === comandaId)
+  // Vuelta: lo que no se colocó en la visita anterior
+  const itemsVuelta = instalacionParaReprogramar?.comanda.items ?? comandaSeleccionada?.items ?? []
+  const faltaInstalar = itemsVuelta.some((i) => i.instalado) ? itemsVuelta.filter((i) => !i.instalado) : []
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs animate-in fade-in duration-200">
@@ -165,7 +161,7 @@ export function InstalacionAgendarModal({
                   : "Programar Instalación en Obra"}
               </h2>
               <p className="text-xs text-slate-500">
-                Asigna fecha, franja horaria y colocadores del equipo
+                Elegí el día, el color y el horario
               </p>
             </div>
           </div>
@@ -178,18 +174,16 @@ export function InstalacionAgendarModal({
         </div>
 
         {/* Vuelta: las cortinas que no se colocaron en la visita anterior */}
-        {instalacionParaReprogramar?.estado === "PARCIAL" && (
+        {faltaInstalar.length > 0 && (
           <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
             <span className="font-bold">Falta instalar:</span>
             <ul className="mt-1 list-disc pl-4">
-              {instalacionParaReprogramar.comanda.items
-                .filter((i) => !i.instalado)
-                .map((i) => (
-                  <li key={i.id}>
-                    {i.ambiente ? `[${i.ambiente}] ` : ""}
-                    {i.descripcion}
-                  </li>
-                ))}
+              {faltaInstalar.map((i) => (
+                <li key={i.id}>
+                  {i.ambiente ? `[${i.ambiente}] ` : ""}
+                  {i.descripcion}
+                </li>
+              ))}
             </ul>
           </div>
         )}
@@ -225,6 +219,7 @@ export function InstalacionAgendarModal({
                 onChange={(e) => {
                   setComandaId(e.target.value)
                   setFecha(fechaTentativa(e.target.value) || hoyStr)
+                  setNotas(comandasPendientes.find((c) => c.id === e.target.value)?.notasInstalacion || "")
                 }}
                 required
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
@@ -277,12 +272,15 @@ export function InstalacionAgendarModal({
           {/* Color en el calendario */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Color en el calendario</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid gap-2 ${esEdicion ? "grid-cols-2" : "grid-cols-3"}`}>
               <button
                 type="button"
-                onClick={() => setUrgente(false)}
+                onClick={() => {
+                  setGris(false)
+                  setUrgente(false)
+                }}
                 className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-2 text-xs font-bold transition-colors ${
-                  !urgente ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  !gris && !urgente ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
                 <span className="h-3 w-3 rounded-full bg-emerald-500" />
@@ -290,17 +288,35 @@ export function InstalacionAgendarModal({
               </button>
               <button
                 type="button"
-                onClick={() => setUrgente(true)}
+                onClick={() => {
+                  setGris(false)
+                  setUrgente(true)
+                }}
                 className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-2 text-xs font-bold transition-colors ${
-                  urgente ? "border-red-500 bg-red-50 text-red-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  !gris && urgente ? "border-red-500 bg-red-50 text-red-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
                 <span className="h-3 w-3 rounded-full bg-red-500" />
                 Rojo · urgente o adelantada
               </button>
+              {!esEdicion && (
+                <button
+                  type="button"
+                  onClick={() => setGris(true)}
+                  className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-2 text-xs font-bold transition-colors ${
+                    gris ? "border-slate-500 bg-slate-100 text-slate-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="h-3 w-3 rounded-full bg-slate-400" />
+                  Gris · sigue tentativa
+                </button>
+              )}
             </div>
+            {gris && <p className="mt-1 text-[11px] text-slate-500">Solo cambia el día. El horario se pone cuando la agendes.</p>}
           </div>
 
+          {!gris && (
+          <>
           {/* Franja Horaria */}
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -333,36 +349,6 @@ export function InstalacionAgendarModal({
             </div>
           </div>
 
-          {/* Asignación de Instaladores (Múltiples) */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center justify-between">
-              <span>Instaladores del equipo</span>
-              <span className="text-[11px] text-slate-400 font-normal">
-                Seleccionados: {instaladorIds.length}
-              </span>
-            </label>
-            <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-1 border border-slate-200 rounded-lg">
-              {instaladores.map((inst) => {
-                const seleccionado = instaladorIds.includes(inst.id)
-                return (
-                  <button
-                    key={inst.id}
-                    type="button"
-                    onClick={() => handleToggleInstalador(inst.id)}
-                    className={`flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium border text-left transition-colors ${
-                      seleccionado
-                        ? "bg-indigo-50 border-indigo-500 text-indigo-700"
-                        : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                    }`}
-                  >
-                    <span className="truncate">{inst.nombre}</span>
-                    {seleccionado && <Check className="h-3.5 w-3.5 text-indigo-600 shrink-0 ml-1" />}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
           {/* Notas y recomendaciones de acceso a obra */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -376,6 +362,9 @@ export function InstalacionAgendarModal({
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
             />
           </div>
+
+          </>
+          )}
 
           {/* Acciones */}
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
@@ -395,6 +384,8 @@ export function InstalacionAgendarModal({
                 ? "Guardando..."
                 : esEdicion
                 ? "Guardar Cambios"
+                : gris
+                ? "Guardar el día"
                 : "Confirmar y Programar"}
             </button>
           </div>

@@ -1,5 +1,6 @@
 // Lo que se abre al tocar un trabajo del calendario: datos del cliente, cortinas y la comanda de trabajo.
 
+import { useState } from "react"
 import type { IEventoEquipo, IUsuarioEquipo } from "@/modules/equipo/types"
 import { Boton, Chip, Tarjeta, colorEvento, etiquetaEvento, fechaLarga, horario, mayuscula, textoCortina } from "./ui"
 
@@ -8,9 +9,13 @@ interface Props {
   usuario: IUsuarioEquipo
   onVerComanda: () => void
   onMarcar: () => void
+  /** Trabajo sin comanda terminado */
+  onTrabajoHecho: (comentario: string) => Promise<void>
 }
 
-export function FichaTrabajo({ evento, usuario, onVerComanda, onMarcar }: Props) {
+export function FichaTrabajo({ evento, usuario, onVerComanda, onMarcar, onTrabajoHecho }: Props) {
+  const [comentario, setComentario] = useState("")
+  const [guardando, setGuardando] = useState(false)
   const color = colorEvento(evento)
   const c = evento.cliente
   const direccion = [c.direccion, c.localidad].filter(Boolean).join(", ")
@@ -18,6 +23,15 @@ export function FichaTrabajo({ evento, usuario, onVerComanda, onMarcar }: Props)
   const faltan = evento.cortinas.filter((x) => !x.instalado).length
   const puedeMarcar =
     usuario.puedeInstalar && evento.tipo === "INSTALACION" && (evento.estado === "PROGRAMADA" || evento.estado === "PARCIAL")
+
+  const puedeCerrarTrabajo = usuario.puedeInstalar && evento.trabajo !== null && evento.estado === "PROGRAMADA"
+
+  async function trabajoHecho() {
+    if (!confirm("¿El trabajo quedó terminado?")) return
+    setGuardando(true)
+    await onTrabajoHecho(comentario)
+    setGuardando(false)
+  }
 
   return (
     <div>
@@ -28,8 +42,9 @@ export function FichaTrabajo({ evento, usuario, onVerComanda, onMarcar }: Props)
           {horario(evento)}
           {evento.vuelta && <b> · Vuelta por lo que faltó</b>}
         </div>
-        {evento.tipo === "TENTATIVA" && (
-          <p className="mt-2 text-slate-600">Todavía no está agendada: es la fecha de entrega estimada. Administración la confirma.</p>
+        {evento.trabajo && <div className="mt-2 text-xl font-extrabold">🔧 {evento.trabajo}</div>}
+        {evento.estado === "TENTATIVA" && (
+          <p className="mt-2 text-slate-600">Todavía no está confirmada: el día es estimado. Administración la confirma.</p>
         )}
       </Tarjeta>
 
@@ -62,10 +77,12 @@ export function FichaTrabajo({ evento, usuario, onVerComanda, onMarcar }: Props)
 
       {evento.notas && (
         <Tarjeta className="!border-amber-300 !bg-amber-50">
-          <b>Notas:</b> <span className="whitespace-pre-line">{evento.notas}</span>
+          <b>{evento.trabajo ? "Qué hay que hacer:" : "Notas:"}</b> <span className="whitespace-pre-line">{evento.notas}</span>
         </Tarjeta>
       )}
 
+      {!evento.trabajo && (
+      <>
       <Tarjeta>
         <div className="flex items-center justify-between">
           <b>Cortinas ({evento.cortinas.length})</b>
@@ -89,6 +106,25 @@ export function FichaTrabajo({ evento, usuario, onVerComanda, onMarcar }: Props)
       </Tarjeta>
 
       <Boton onClick={onVerComanda}>📋 Ver comanda de trabajo</Boton>
+      </>
+      )}
+      {puedeCerrarTrabajo && (
+        <>
+          <label className="block font-bold">
+            ¿Algo para avisar? (opcional)
+            <textarea
+              rows={3}
+              maxLength={1000}
+              value={comentario}
+              onChange={(e) => setComentario(e.target.value)}
+              className="mt-1 w-full rounded-xl border-2 border-slate-300 bg-white p-3 font-normal"
+            />
+          </label>
+          <Boton variante="verde" disabled={guardando} onClick={trabajoHecho}>
+            {guardando ? "Guardando…" : "✔ Marcar como hecho"}
+          </Boton>
+        </>
+      )}
       {puedeMarcar && (
         <Boton variante="verde" onClick={onMarcar}>
           ✔ Marcar instalación{faltan < evento.cortinas.length ? ` (faltan ${faltan})` : ""}

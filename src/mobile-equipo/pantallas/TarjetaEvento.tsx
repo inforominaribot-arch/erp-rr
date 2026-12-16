@@ -11,6 +11,7 @@ export function TarjetaEvento({ evento, onClick, conFecha }: { evento: IEventoEq
         <h3 className="text-xl font-extrabold leading-tight">{c.nombre}</h3>
         <Chip color={color}>{etiquetaEvento(evento)}</Chip>
       </div>
+      {evento.trabajo && <div className="mt-1 font-bold">🔧 {evento.trabajo}</div>}
       {conFecha && <div className="mt-1 font-bold">{conFecha}</div>}
       <div className="text-slate-600">
         {horario(evento)}

@@ -49,12 +49,16 @@ export interface IClienteEquipo {
 /**
  * Un trabajo en el calendario:
  *  - INSTALACION: agendada por Administración (verde normal / rojo urgente)
- *  - TENTATIVA: comanda sin agendar, en su fecha de entrega (gris)
+ *  - TENTATIVA: comanda sin agendar, o que volvió a gris
+ *  - TRABAJO: sin comanda (arreglo, tapizado, reinstalación…); también puede estar tentativo
  */
 export interface IEventoEquipo {
-  /** id de la instalación (o de la comanda si es tentativa) */
+  /** id de la instalación (de la comanda si es tentativa, del trabajo si no tiene comanda) */
   id: string
-  tipo: "INSTALACION" | "TENTATIVA"
+  tipo: "INSTALACION" | "TENTATIVA" | "TRABAJO"
+  /** Qué trabajo es ("Arreglo", "Tapizado"…), si no tiene comanda */
+  trabajo: string | null
+  /** Vacío si es un trabajo sin comanda */
   comandaId: string
   comandaNumero: number
   /** "AAAA-MM-DD" */

@@ -29,6 +29,10 @@ export interface IProducto {
   creadoEn: string
   actualizadoEn: string
   estadoStock: EstadoStockNivel
+  /** Tela de las listas de precios a la que corresponde, y su color (para descontar al aceptar presupuestos) */
+  telaClave: string | null
+  telaNombre: string | null
+  telaColor: string | null
 }
 
 export interface IMovimientoStock {

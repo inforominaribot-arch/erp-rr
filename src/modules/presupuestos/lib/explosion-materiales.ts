@@ -2,6 +2,7 @@
 // Lógica de cálculo de explosión de materiales (Rieles, Telas, Accesorios) y cruce contra Stock
 
 import type { ICaracteristicasItem } from "@/modules/mediciones/types"
+import type { InformeTelas } from "./telas-presupuesto"
 import { tipoDeCapa, type CapaCortina } from "@/modules/mediciones/lib/cortinas-fisicas"
 
 export interface IDesgloseRiel {
@@ -30,6 +31,8 @@ export interface IReporteDisponibilidadStock {
   totalFaltantes: number
   resumenRieles: string[]
   resumenTelas: string[]
+  /** Telas para revisar y descontar al aceptar */
+  telas: InformeTelas
 }
 
 /**

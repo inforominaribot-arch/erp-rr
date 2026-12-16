@@ -13,6 +13,9 @@ import type {
   IBloqueoAgenda,
   MetricasInstalaciones,
   FiltrosInstalaciones,
+  IClienteInstalacion,
+  ICortinaRehecha,
+  ITrabajoAgenda,
 } from "./types"
 
 type InstalacionConRelaciones = Prisma.InstalacionGetPayload<{
@@ -105,7 +108,8 @@ function serializarInstalacion(inst: InstalacionConRelaciones): IInstalacion {
 // 1. Obtener todas las instalaciones con filtros
 export async function obtenerInstalaciones(filtros?: FiltrosInstalaciones): Promise<IInstalacion[]> {
   try {
-    const where: Prisma.InstalacionWhereInput = {}
+    // Las que volvieron a gris van con las comandas por agendar (obtenerComandasPendientesAgendar)
+    const where: Prisma.InstalacionWhereInput = { estado: { not: "TENTATIVA" } }
 
     // Filtro por rango de fechas
     if (filtros?.fechaDesde || filtros?.fechaHasta) {
@@ -250,12 +254,13 @@ export async function obtenerComandasPendientesAgendar(): Promise<IComandaPendie
           { instalacion: null },
           {
             instalacion: {
-              estado: "CANCELADA",
+              estado: { in: ["CANCELADA", "TENTATIVA"] },
             },
           },
         ],
       },
       include: {
+        instalacion: true,
         presupuesto: {
           include: {
             cliente: true,
@@ -267,14 +272,17 @@ export async function obtenerComandasPendientesAgendar(): Promise<IComandaPendie
     })
 
     return comandas.map((comanda) => {
+      const vuelta = comanda.instalacion?.estado === "TENTATIVA" ? comanda.instalacion : null
       const itemsListos = comanda.items.filter((i) => i.completado).length
       return {
         id: comanda.id,
         numero: comanda.numero,
         estado: comanda.estado,
         notas: comanda.notas,
-        // Sin fecha cargada: la estimada (30 días desde que se aceptó el presupuesto)
+        notasInstalacion: vuelta?.notas ?? null,
+        // Si volvió a gris, el día que se eligió. Sin fecha cargada: la estimada (30 días desde que se aceptó el presupuesto)
         fechaEntrega: (
+          vuelta?.fecha ??
           comanda.fechaEntrega ??
           fechaEntregaDesdeAceptacion(comanda.presupuesto.fechaAceptacion ?? comanda.creadoEn)
         ).toISOString(),
@@ -299,6 +307,7 @@ export async function obtenerComandasPendientesAgendar(): Promise<IComandaPendie
             Number(i.alto),
             i.cantidad
           ),
+          instalado: i.instalado,
         })),
       }
     })
@@ -492,7 +501,63 @@ export async function obtenerBloqueosAgenda(
   }
 }
 
-// 8. Métricas de Agenda e Instalación
+// 8. Trabajos sin comanda (arreglos, tapizados, reinstalaciones…)
+export async function obtenerTrabajos(): Promise<ITrabajoAgenda[]> {
+  try {
+    const trabajos = await prisma.trabajoInstalacion.findMany({
+      where: { estado: { not: "CANCELADA" } },
+      include: {
+        cliente: { select: { id: true, nombre: true, telefono: true, direccion: true, localidad: true } },
+      },
+      orderBy: [{ fecha: "asc" }, { horaInicio: "asc" }],
+    })
+    return trabajos.map((t) => ({
+      id: t.id,
+      tipo: t.tipo,
+      descripcion: t.descripcion,
+      fecha: t.fecha.toISOString(),
+      horaInicio: t.horaInicio,
+      horaFin: t.horaFin,
+      estado: t.estado,
+      urgente: t.urgente,
+      notas: t.notas,
+      cliente: t.cliente,
+    }))
+  } catch (error) {
+    console.error("Error al obtener los trabajos sin comanda:", error)
+    return []
+  }
+}
+
+/** Clientes para elegir a quién se le hace el trabajo */
+export async function obtenerClientesAgenda(): Promise<IClienteInstalacion[]> {
+  try {
+    return await prisma.cliente.findMany({
+      select: { id: true, nombre: true, telefono: true, direccion: true, localidad: true },
+      orderBy: { nombre: "asc" },
+    })
+  } catch (error) {
+    console.error("Error al obtener los clientes:", error)
+    return []
+  }
+}
+
+// 9. Cortinas que hubo que rehacer
+export async function obtenerCortinasRehechas(): Promise<ICortinaRehecha[]> {
+  const registros = await prisma.cortinaRehecha.findMany({ orderBy: { creadoEn: "desc" } })
+  return registros.map((r) => ({
+    id: r.id,
+    comandaNumero: r.comandaNumero,
+    clienteNombre: r.clienteNombre,
+    descripcion: r.descripcion,
+    motivo: r.motivo,
+    detalle: r.detalle,
+    registradoPor: r.registradoPor,
+    creadoEn: r.creadoEn.toISOString(),
+  }))
+}
+
+// 10. Métricas de Agenda e Instalación
 export async function obtenerMetricasAgenda(): Promise<MetricasInstalaciones> {
   try {
     const ahora = new Date()

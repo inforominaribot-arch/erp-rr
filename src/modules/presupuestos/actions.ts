@@ -17,7 +17,13 @@ import {
   type IReporteDisponibilidadStock,
   type INecesidadMaterial,
 } from "./lib/explosion-materiales"
-import { agruparCortinas, esPrincipal, subtotalPrincipales } from "./lib/alternativas"
+import {
+  descuentosAutomaticos,
+  descuentosTrasEditar,
+  informeTelas,
+  sincronizarDescuentoTelas,
+} from "./lib/descontar-telas"
+import { agruparCortinas, esPrincipal, itemsAprobados, subtotalPrincipales } from "./lib/alternativas"
 import { unirFilasPorAbertura } from "./lib/filas-por-abertura"
 import { recalcularPresupuestosConLista, type ResultadoRecalculo } from "./lib/recalcular-con-lista"
 import { CLAVE_COTIZACION_HD, obtenerConteoMedicionesPendientes } from "./queries"
@@ -169,6 +175,8 @@ export async function actualizarPresupuesto(
       where: { id },
       include: {
         comanda: true,
+        cliente: { select: { nombre: true } },
+        items: { include: { itemMedicion: { select: { caracteristicas: true } } } },
       },
     })
 
@@ -187,7 +195,13 @@ export async function actualizarPresupuesto(
       Math.round(subtotalGeneral * (descPorc / 100) * 100) / 100
     const totalFinal = Math.max(0, subtotalGeneral - montoDescuento)
 
+    const estabaAceptado = existente.estado === "ACEPTADO_TOTAL" || existente.estado === "ACEPTADO_PARCIAL"
+
     await prisma.$transaction(async (tx) => {
+      const telasAntes = estabaAceptado
+        ? await informeTelas(existente, itemsAprobados(existente.items, existente.estado), tx)
+        : null
+
       // Reemplazar items
       await tx.itemPresupuesto.deleteMany({
         where: { presupuestoId: id },
@@ -209,8 +223,23 @@ export async function actualizarPresupuesto(
           notas: notas?.trim() || null,
         },
       })
-    })
 
+      // Ya estaba aceptado y descontado del stock: si cambiaron los metros, se corrige la diferencia
+      if (telasAntes && !telasAntes.aceptadoSinDescontar) {
+        const itemsNuevos = await tx.itemPresupuesto.findMany({
+          where: { presupuestoId: id },
+          include: { itemMedicion: { select: { caracteristicas: true } } },
+        })
+        const telasDespues = await informeTelas(existente, itemsAprobados(itemsNuevos, existente.estado), tx)
+        await sincronizarDescuentoTelas(
+          tx,
+          { id, numero: existente.numero, clienteNombre: existente.cliente.nombre },
+          descuentosTrasEditar(telasAntes, telasDespues)
+        )
+      }
+    }, { timeout: 30000 })
+
+    if (estabaAceptado) revalidatePath("/stock")
     revalidatePath("/presupuestos")
     revalidatePath(`/presupuestos/${id}`)
     revalidatePath(`/clientes/${clienteId}`)
@@ -245,13 +274,13 @@ export async function cambiarEstadoPresupuesto(
       return { success: false, error: errorMsg }
     }
 
-    const { id, estado, itemsAceptadosIds } = validacion.data
+    const { id, estado, itemsAceptadosIds, descuentosTela } = validacion.data
 
     const presupuesto = await prisma.presupuesto.findUnique({
       where: { id },
       include: {
         cliente: true,
-        items: true,
+        items: { include: { itemMedicion: { select: { caracteristicas: true } } } },
       },
     })
 
@@ -278,6 +307,14 @@ export async function cambiarEstadoPresupuesto(
       }
       if (estado === "ACEPTADO_PARCIAL" && idsAceptados.length === 0) {
         return { success: false, error: "Debés aceptar al menos una capa o ítem." }
+      }
+    }
+
+    if (descuentosTela && descuentosTela.length > 0) {
+      const ids = [...new Set(descuentosTela.map((d) => d.productoId))]
+      const enMetros = await prisma.producto.count({ where: { id: { in: ids }, unidadMedida: "metro" } })
+      if (enMetros !== ids.length) {
+        return { success: false, error: "Una de las telas elegidas no está en stock por metro. Revisala en Stock." }
       }
     }
 
@@ -323,6 +360,19 @@ export async function cambiarEstadoPresupuesto(
         })
       }
 
+      // Stock de telas: se descuenta solo al aceptar; si deja de estar aceptado, vuelve
+      const descuentos = !aceptado
+        ? []
+        : descuentosTela ??
+          descuentosAutomaticos(
+            await informeTelas(presupuesto, presupuesto.items.filter((it) => idsAceptados.includes(it.id)), tx)
+          )
+      await sincronizarDescuentoTelas(
+        tx,
+        { id, numero: presupuesto.numero, clienteNombre: presupuesto.cliente.nombre },
+        descuentos
+      )
+
       // Impacto en el Estado del Cliente en el Pipeline / CRM
       if (estado === "ENVIADO") {
         if (presupuesto.cliente.estado === "MEDICION_TOMADA") {
@@ -345,8 +395,9 @@ export async function cambiarEstadoPresupuesto(
           })
         }
       }
-    })
+    }, { timeout: 30000 })
 
+    revalidatePath("/stock")
     revalidatePath("/presupuestos")
     revalidatePath(`/presupuestos/${id}`)
     revalidatePath(`/clientes/${presupuesto.clienteId}`)
@@ -384,6 +435,7 @@ export async function eliminarPresupuesto(
       where: { id },
       include: {
         comanda: true,
+        cliente: { select: { nombre: true } },
       },
     })
 
@@ -398,10 +450,17 @@ export async function eliminarPresupuesto(
       }
     }
 
-    await prisma.presupuesto.delete({
-      where: { id },
-    })
+    await prisma.$transaction(async (tx) => {
+      await tx.presupuesto.delete({ where: { id } })
+      // Si estaba aceptado, la tela que había descontado vuelve al stock
+      await sincronizarDescuentoTelas(
+        tx,
+        { id, numero: presupuesto.numero, clienteNombre: presupuesto.cliente.nombre },
+        []
+      )
+    }, { timeout: 30000 })
 
+    revalidatePath("/stock")
     revalidatePath("/presupuestos")
     revalidatePath(`/clientes/${presupuesto.clienteId}`)
     revalidatePath("/clientes/pipeline")
@@ -558,47 +617,28 @@ export async function verificarStockPresupuestoAction(
         existente.detalles += `${existente.detalles ? " • " : ""}${rielesCalculados.descripcionRiel}`
         necesidadesMap.set(claveRiel, existente)
       }
+    }
 
-      // 2. Análisis de Telas (si la medición tiene tela o la descripción lo indica)
-      const nombreTela =
-        carac?.gaza?.nombreTela ||
-        carac?.bo?.nombreTela ||
-        (it.descripcion.toLowerCase().includes("gaza")
-          ? "Gasa"
-          : it.descripcion.toLowerCase().includes("blackout")
-          ? "Black Out"
-          : null)
-
-      if (nombreTela) {
-        // En cortina tradicional, aprox frunce x 2 + dobladillo
-        const metrosAprox = Number(((ancho * 2 + 0.4) * cantidad).toFixed(2))
-        resumenTelas.push(`${nombreTela}: ${metrosAprox}m para ${it.descripcion}`)
-
-        const prodTela = productosStock.find((p) =>
-          p.nombre.toLowerCase().includes(nombreTela.toLowerCase())
-        )
-
-        const claveTela = prodTela ? prodTela.id : `TELA_${nombreTela.toUpperCase()}`
-        const nombreProductoTela = prodTela ? prodTela.nombre : `Tela: ${nombreTela}`
-        const stockActual = prodTela ? Number(prodTela.stockActual) : 0
-
-        const existenteTela = necesidadesMap.get(claveTela) || {
-          tipo: "TELA",
-          nombre: nombreProductoTela,
-          unidadMedida: "metro",
-          cantidadRequerida: 0,
-          stockActual,
-          faltante: 0,
-          tieneStockSuficiente: true,
-          detalles: "",
-          productoId: prodTela?.id,
-        }
-
-        existenteTela.cantidadRequerida = Number(
-          (existenteTela.cantidadRequerida + metrosAprox).toFixed(2)
-        )
-        necesidadesMap.set(claveTela, existenteTela)
-      }
+    // 2. Telas: los metros que calculó el presupuesto, contra la tela del stock vinculada (misma tela y color)
+    const telas = await informeTelas(presupuesto, itemsAEvaluar)
+    for (const t of telas.telas) {
+      const etiqueta = t.color ? `${t.nombre} · ${t.color}` : t.nombre
+      resumenTelas.push(`${etiqueta}: ${t.metros}m`)
+      const prod = telas.productos.find((p) => p.id === t.productoId)
+      const clave = prod?.id ?? `TELA_${t.id}`
+      const existente = necesidadesMap.get(clave)
+      necesidadesMap.set(clave, {
+        tipo: "TELA",
+        nombre: prod?.nombre ?? `Tela: ${etiqueta}`,
+        unidadMedida: "metro",
+        cantidadRequerida: (existente?.cantidadRequerida ?? 0) + t.metros,
+        // Lo que este presupuesto ya descontó sigue siendo suyo
+        stockActual: prod ? Number((prod.stockActual + (telas.yaDescontado[prod.id] ?? 0)).toFixed(2)) : 0,
+        faltante: 0,
+        tieneStockSuficiente: true,
+        detalles: prod ? "" : t.hayEnOtroColor ? "En stock hay de esta tela, en otro color" : "No está vinculada en Stock",
+        productoId: prod?.id,
+      })
     }
 
     // Calcular faltantes y estado de suficiencia
@@ -628,6 +668,7 @@ export async function verificarStockPresupuestoAction(
         totalFaltantes,
         resumenRieles,
         resumenTelas,
+        telas,
       },
     }
   } catch (error: any) {

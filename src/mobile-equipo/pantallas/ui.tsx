@@ -27,7 +27,7 @@ export const fechaCorta = (dia: string | null) => {
 }
 export const medida = (n: number) => n.toFixed(2).replace(".", ",")
 export const horario = (e: IEventoEquipo) =>
-  e.tipo === "TENTATIVA"
+  e.estado === "TENTATIVA"
     ? "Fecha tentativa"
     : e.horaInicio
     ? `${e.horaInicio}${e.horaFin ? ` a ${e.horaFin}` : ""} hs`
@@ -50,7 +50,7 @@ export function colorEvento(e: IEventoEquipo): ColorEvento {
 export function etiquetaEvento(e: IEventoEquipo): string {
   if (e.estado === "TENTATIVA") return "Tentativa"
   if (e.estado === "PARCIAL") return "Instalado en parte"
-  if (e.estado === "COMPLETADA") return "✔ Instalado"
+  if (e.estado === "COMPLETADA") return e.trabajo ? "✔ Hecho" : "✔ Instalado"
   return e.urgente ? "Urgente" : "Confirmada"
 }
 

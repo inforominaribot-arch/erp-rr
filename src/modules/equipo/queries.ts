@@ -58,22 +58,47 @@ function fechaEntrega(c: ComandaCompleta): Date {
 function evento(c: ComandaCompleta): IEventoEquipo {
   const cli = c.presupuesto.cliente
   const inst = c.instalacion && c.instalacion.estado !== "CANCELADA" ? c.instalacion : null
+  const tentativa = !inst || inst.estado === "TENTATIVA"
   const lista = cortinas(c)
   const notas = [inst?.notas, c.notas].filter(Boolean).join("\n\n") || null
   return {
     id: inst?.id ?? c.id,
-    tipo: inst ? "INSTALACION" : "TENTATIVA",
+    tipo: tentativa ? "TENTATIVA" : "INSTALACION",
+    trabajo: null,
     comandaId: c.id,
     comandaNumero: c.numero,
     fecha: dia(inst ? inst.fecha : fechaEntrega(c)),
     horaInicio: inst?.horaInicio ?? null,
     horaFin: inst?.horaFin ?? null,
-    estado: inst ? (inst.estado as "PROGRAMADA" | "PARCIAL" | "COMPLETADA") : "TENTATIVA",
+    estado: inst ? (inst.estado as IEventoEquipo["estado"]) : "TENTATIVA",
     urgente: inst?.urgente ?? false,
-    vuelta: Boolean(inst && inst.estado === "PROGRAMADA" && lista.some((x) => x.instalado)),
+    vuelta: Boolean(inst && (inst.estado === "PROGRAMADA" || tentativa) && lista.some((x) => x.instalado)),
     cliente: { nombre: cli.nombre, telefono: cli.telefono, direccion: cli.direccion, localidad: cli.localidad },
     notas,
     cortinas: lista,
+  }
+}
+
+type TrabajoConCliente = Prisma.TrabajoInstalacionGetPayload<{ include: { cliente: true } }>
+
+function eventoTrabajo(t: TrabajoConCliente): IEventoEquipo {
+  const { nombre, telefono, direccion, localidad } = t.cliente
+  return {
+    id: t.id,
+    tipo: "TRABAJO",
+    trabajo: t.tipo,
+    comandaId: "",
+    comandaNumero: 0,
+    fecha: dia(t.fecha),
+    horaInicio: t.horaInicio,
+    horaFin: t.horaFin,
+    estado: t.estado as IEventoEquipo["estado"],
+    urgente: t.urgente,
+    vuelta: false,
+    cliente: { nombre, telefono, direccion, localidad },
+    // El tipo va también acá: la versión anterior de la app solo muestra las notas
+    notas: [`${t.tipo}: ${t.descripcion}`, t.notas].filter(Boolean).join("\n\n"),
+    cortinas: [],
   }
 }
 
@@ -93,9 +118,18 @@ export async function obtenerDatosEquipo(usuario: IUsuarioEquipo): Promise<IDato
     orderBy: { numero: "desc" },
   })
 
-  const eventos = comandas
+  const trabajos = await prisma.trabajoInstalacion.findMany({
+    where: {
+      estado: { not: "CANCELADA" },
+      OR: [{ estado: { not: "COMPLETADA" } }, { fecha: { gte: desde } }],
+    },
+    include: { cliente: true },
+  })
+
+  const eventosComandas = comandas
     .filter((c) => c.estado !== "INSTALADO" || (c.instalacion && c.instalacion.estado === "COMPLETADA"))
     .map(evento)
+  const eventos = [...eventosComandas, ...trabajos.map(eventoTrabajo)]
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.horaInicio ?? "").localeCompare(b.horaInicio ?? ""))
 
   const resumen: IComandaResumenEquipo[] = comandas.map((c) => ({

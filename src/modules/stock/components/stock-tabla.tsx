@@ -127,6 +127,11 @@ export function StockTabla({
                         <p className="font-semibold text-slate-900">
                           {prod.nombre}
                         </p>
+                        {prod.telaClave && (
+                          <span className="block text-[11px] font-medium text-indigo-600">
+                            Tela: {prod.telaNombre} · {prod.telaColor}
+                          </span>
+                        )}
                         {prod.descripcion && (
                           <p className="text-[11px] text-slate-500">
                             {prod.descripcion}

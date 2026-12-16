@@ -119,6 +119,11 @@ export const cambiarEstadoPresupuestoSchema = z.object({
     "RECHAZADO",
   ]),
   itemsAceptadosIds: z.array(z.string()).optional(),
+  /** Telas a descontar del stock, ya revisadas en pantalla (sin esto se descuentan las que coinciden solas) */
+  descuentosTela: z
+    .array(z.object({ productoId: z.string().uuid(), metros: z.number().positive().max(100_000) }))
+    .max(200)
+    .optional(),
 })
 
 export type CambiarEstadoPresupuestoInput = z.infer<

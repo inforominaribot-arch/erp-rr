@@ -66,6 +66,9 @@ export async function obtenerProductos(
         creadoEn: p.creadoEn.toISOString(),
         actualizadoEn: p.actualizadoEn.toISOString(),
         estadoStock,
+        telaClave: p.telaClave,
+        telaNombre: p.telaNombre,
+        telaColor: p.telaColor,
       }
     })
 
@@ -110,6 +113,9 @@ export async function obtenerProductoPorId(
       creadoEn: p.creadoEn.toISOString(),
       actualizadoEn: p.actualizadoEn.toISOString(),
       estadoStock: calcularEstadoStock(actual, minimo),
+      telaClave: p.telaClave,
+      telaNombre: p.telaNombre,
+      telaColor: p.telaColor,
     }
   } catch (error) {
     console.error(`Error al obtener producto ${id}:`, error)

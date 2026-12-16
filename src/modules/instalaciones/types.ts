@@ -85,6 +85,8 @@ export interface IComandaPendienteAgenda {
   numero: number
   estado: string
   notas: string | null
+  /** Si volvió a gris: lo que ya estaba anotado en la instalación */
+  notasInstalacion: string | null
   fechaEntrega: string | null
   cliente: {
     id: string
@@ -102,7 +104,34 @@ export interface IComandaPendienteAgenda {
     ancho: number
     alto: number
     cantidad: number
+    instalado: boolean
   }>
+}
+
+/** Trabajo sin comanda asociado a un cliente (arreglo, tapizado, reinstalación…) */
+export interface ITrabajoAgenda {
+  id: string
+  tipo: string
+  descripcion: string
+  fecha: string
+  horaInicio: string | null
+  horaFin: string | null
+  estado: EstadoInstalacion
+  urgente: boolean
+  notas: string | null
+  cliente: IClienteInstalacion
+}
+
+/** Registro de una cortina que hubo que rehacer */
+export interface ICortinaRehecha {
+  id: string
+  comandaNumero: number
+  clienteNombre: string
+  descripcion: string
+  motivo: string
+  detalle: string | null
+  registradoPor: string | null
+  creadoEn: string
 }
 
 export interface FiltrosInstalaciones {
@@ -122,14 +151,14 @@ export interface MetricasInstalaciones {
   bloqueosSemana: number
 }
 
-// Formateador de fechas para vistas
+// Formateador de fechas para vistas (el día se guarda a las 00:00 UTC)
 export function formatearFechaAgenda(fechaStr: string | Date): string {
   const d = typeof fechaStr === "string" ? new Date(fechaStr) : fechaStr
   return d.toLocaleDateString("es-AR", {
     weekday: "short",
     day: "numeric",
     month: "short",
-    timeZone: "America/Argentina/Buenos_Aires",
+    timeZone: "UTC",
   })
 }
 
@@ -140,7 +169,7 @@ export function formatearFechaCompleta(fechaStr: string | Date): string {
     day: "numeric",
     month: "long",
     year: "numeric",
-    timeZone: "America/Argentina/Buenos_Aires",
+    timeZone: "UTC",
   })
 }
 

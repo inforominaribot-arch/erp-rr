@@ -15,7 +15,7 @@ export function CartelSemana({ eventos, onCerrar, onAbrir }: Props) {
   fin.setDate(fin.getDate() + 6)
   const hasta = aDia(fin)
   const lista = eventos.filter(
-    (e) => e.tipo === "INSTALACION" && (e.estado === "PROGRAMADA" || e.estado === "PARCIAL") && e.fecha >= hoy && e.fecha <= hasta
+    (e) => (e.estado === "PROGRAMADA" || e.estado === "PARCIAL") && e.fecha >= hoy && e.fecha <= hasta
   )
 
   return (
@@ -33,6 +33,7 @@ export function CartelSemana({ eventos, onCerrar, onAbrir }: Props) {
               {e.urgente && <Chip color="rojo">Urgente</Chip>}
             </div>
             <div className="mt-1 text-[19px] font-extrabold">{e.cliente.nombre}</div>
+            {e.trabajo && <div className="font-bold">🔧 {e.trabajo}</div>}
             <div className="text-slate-600">
               {horario(e)}
               {e.cliente.localidad ? ` · ${e.cliente.localidad}` : ""}
