@@ -5,7 +5,7 @@ import {
   type MobileConfig,
 } from "../services/storage-service"
 import { probarConexionERP } from "../services/sync-service"
-import { Settings, Globe, Key, Wifi, Check, X, Loader2, AlertCircle } from "lucide-react"
+import { Settings, Globe, Key, Wifi, Check, X, Loader2, AlertCircle, Eye, EyeOff, Copy } from "lucide-react"
 
 interface ConfiguracionModalMobileProps {
   abierto: boolean
@@ -20,6 +20,19 @@ export function ConfiguracionModalMobile({
 }: ConfiguracionModalMobileProps) {
   const [erpUrl, setErpUrl] = useState("")
   const [apiKey, setApiKey] = useState("")
+  // Ver la clave (para pasarla a otro aparato) y copiarla
+  const [verClave, setVerClave] = useState(false)
+  const [copiada, setCopiada] = useState(false)
+
+  async function copiarClave() {
+    try {
+      await navigator.clipboard.writeText(apiKey)
+      setCopiada(true)
+      setTimeout(() => setCopiada(false), 2000)
+    } catch {
+      setVerClave(true)
+    }
+  }
   const [probando, setProbando] = useState(false)
   const [resultadoPrueba, setResultadoPrueba] = useState<{
     ok: boolean
@@ -112,13 +125,34 @@ export function ConfiguracionModalMobile({
             <div className="relative">
               <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="password"
+                type={verClave ? "text" : "password"}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder="Token x-sync-api-key"
-                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                className="w-full pl-10 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
               />
+              <button
+                type="button"
+                onClick={() => setVerClave((v) => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-slate-800"
+                title={verClave ? "Ocultar clave" : "Ver clave"}
+              >
+                {verClave ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
+            {apiKey && (
+              <button
+                type="button"
+                onClick={copiarClave}
+                className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700"
+              >
+                {copiada ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiada ? "Clave copiada" : "Copiar clave (para pasarla a otro aparato)"}
+              </button>
+            )}
           </div>
 
           {resultadoPrueba && (
