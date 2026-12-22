@@ -19,7 +19,7 @@ function ArchivosEnPantalla({ item }: { item: IItemComanda }) {
   const archivos = item.archivos ?? []
   if (archivos.length === 0) return null
   return (
-    <div className="no-print print:hidden mt-2 border-t border-slate-300 pt-2 space-y-1">
+    <div className="print:hidden mt-2 border-t border-slate-300 pt-2 space-y-1">
       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
         Videos, fotos y audios de la medición ({archivos.length})
       </p>
