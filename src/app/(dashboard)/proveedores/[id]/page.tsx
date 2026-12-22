@@ -9,6 +9,7 @@ import {
   obtenerListaPreciosProveedor,
   obtenerResumenTablasMedida,
   obtenerPreciosPlanilla,
+  obtenerDescuentosProveedor,
 } from "@/modules/proveedores/queries"
 import { asegurarPlanillaReciente } from "@/modules/proveedores/lib/sincronizar-planilla"
 import { obtenerListaArchivoProveedor } from "@/modules/proveedores/lib/listas-telas/aplicar-lista"
@@ -58,7 +59,7 @@ export default async function ProveedorDetallePage({
   // Planilla de Google Sheets del proveedor: si la copia tiene más de unas horas, se vuelve a bajar
   if (auth.puedeVerCostos) await asegurarPlanillaReciente(id)
 
-  const [detalle, catalogoProductos, listaPrecios, tablasMedida, preciosPlanilla, listaArchivo] = await Promise.all([
+  const [detalle, catalogoProductos, listaPrecios, tablasMedida, preciosPlanilla, listaArchivo, descuentos] = await Promise.all([
     obtenerProveedorPorId(id, !auth.puedeVerCostos),
     obtenerCatalogoProductosParaCompras(),
     // La lista de precios y las tablas por medida son costos: solo para quien puede verlos
@@ -71,6 +72,7 @@ export default async function ProveedorDetallePage({
           return null
         })
       : Promise.resolve(null),
+    auth.puedeVerCostos ? obtenerDescuentosProveedor(id) : Promise.resolve([]),
   ])
 
   if (!detalle) {
@@ -88,6 +90,7 @@ export default async function ProveedorDetallePage({
         tablasMedida={tablasMedida}
         preciosPlanilla={preciosPlanilla}
         listaArchivo={listaArchivo}
+        descuentos={descuentos}
         puedeVerCostos={auth.puedeVerCostos}
         puedeAdministrar={auth.puedeAdministrar}
         puedeEmitirOrden={auth.puedeEmitirOrden}

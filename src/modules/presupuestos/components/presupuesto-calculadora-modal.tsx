@@ -20,6 +20,8 @@ import { guardarCotizacionHD } from "../actions"
 import { CalculoListaRS } from "./calculo-lista-rs"
 import { CalculoToldoPT } from "./calculo-toldo-pt"
 import { CalculoTradicional } from "./calculo-tradicional"
+import { CalculoHunterDouglas, type EstadoCalculoHD } from "./calculo-hunter-douglas"
+import { buscarTelaHD, calcularCortinaHD, telasDeLista, type IDatosHD, type TuboHD } from "../lib/hunter-douglas"
 import type { ICaracteristicasItem } from "@/modules/mediciones/types"
 import { tipoDeCapa } from "@/modules/mediciones/lib/cortinas-fisicas"
 import {
@@ -76,6 +78,8 @@ interface PresupuestoCalculadoraModalProps {
   /** Cotización del dólar HD: la última que se cargó (al aplicar con otra, se guarda) */
   cotizacionHD?: number
   onCotizacionHDCambiada?: (valor: number) => void
+  /** Lista HD Sunset y descuentos (para calcular el USD sin el cotizador de HD) */
+  datosHD?: IDatosHD
 }
 
 export function PresupuestoCalculadoraModal({
@@ -97,6 +101,7 @@ export function PresupuestoCalculadoraModal({
   caracteristicasFila = null,
   cotizacionHD = VALORES_DEFECTO_PRECIOS.cotizacionUsdHD,
   onCotizacionHDCambiada,
+  datosHD,
 }: PresupuestoCalculadoraModalProps) {
   const esTrad = calculoInicial?.metodo === "TRADICIONAL"
   const esMG = calculoInicial?.metodo === "MG_MOSQUITERO" || calculoInicial?.metodo === "MG_NOCHE_TOTAL"
@@ -219,6 +224,35 @@ export function PresupuestoCalculadoraModal({
     hdGuardado?.precioInstalacion ?? VALORES_DEFECTO_PRECIOS.precioInstalacionHD
   )
 
+  // 4b. Hunter Douglas con la lista Sunset (si hay lista cargada; lo viejo cargado a mano sigue a mano)
+  const listaHD = datosHD?.lista ?? []
+  const telasHD = telasDeLista(listaHD)
+  const telaMedicionHD =
+    (capaFila === "BO" ? caracteristicasFila?.bo?.nombreTela : caracteristicasFila?.gaza?.nombreTela) || null
+  const [hdConLista, setHdConLista] = useState<boolean>(telasHD.length > 0 && (!hdGuardado || Boolean(hdGuardado.lista)))
+  const [estadoHD, setEstadoHD] = useState<EstadoCalculoHD>(() => {
+    const g = hdGuardado?.lista
+    if (g) return { tela: g.tela, estampada: g.estampada, soloTela: g.soloTela, tuboElegido: (g.tuboElegido as TuboHD | null) ?? null }
+    return {
+      // La tela de la medición; si no hay, la que diga la descripción de la fila (ej: "Roller HD Yuma 5%")
+      tela: (buscarTelaHD(telaMedicionHD, telasHD) ?? buscarTelaHD(descripcionInicial, telasHD))?.nombre ?? "",
+      estampada: false,
+      soloTela: modoCortina === "Solo tela",
+      tuboElegido: null,
+    }
+  })
+  const resultadoHD = calcularCortinaHD({
+    ancho,
+    alto,
+    tela: estadoHD.tela || null,
+    estampada: estadoHD.estampada,
+    soloTela: estadoHD.soloTela,
+    tubo: estadoHD.tuboElegido,
+    lista: listaHD,
+    descuentos: datosHD?.descuentos ?? [],
+  })
+  const usdHD = hdConLista ? resultadoHD.usd ?? 0 : hdPrecioUSD
+
   // 5. Estado Directo MG / Manual
   const [precioDirecto, setPrecioDirecto] = useState(directa?.tipo === "DIRECTO_MG" ? directa.precio : precioInicial || 150000)
 
@@ -258,13 +292,17 @@ export function PresupuestoCalculadoraModal({
     desgloseTexto = res.formulaTexto
   } else if (tipo === "HUNTER_DOUGLAS") {
     const res = calcularHunterDouglas({
-      precioHD_USD: hdPrecioUSD,
+      precioHD_USD: usdHD,
       cotizacionUSD: hdCotizacionUSD,
       precioInstalacion: hdPrecioInstalacion,
       unidades: 1,
     })
     precioCalculadoUnitario = res.precioUnitario
-    desgloseTexto = res.formulaTexto
+    desgloseTexto = hdConLista
+      ? resultadoHD.usd === null
+        ? "Falta elegir algo para calcular el precio (ver avisos)."
+        : `${resultadoHD.formula} → ${res.formulaTexto}`
+      : res.formulaTexto
   } else if (tipo === "LISTA_RS") {
     precioCalculadoUnitario = resultadoRS?.precio ?? 0
     desgloseTexto =
@@ -288,7 +326,26 @@ export function PresupuestoCalculadoraModal({
       }
     }
     if (tipo === "HUNTER_DOUGLAS") {
-      return { tipo, precioUSD: hdPrecioUSD, cotizacionUSD: hdCotizacionUSD, precioInstalacion: hdPrecioInstalacion }
+      return {
+        tipo,
+        precioUSD: usdHD,
+        cotizacionUSD: hdCotizacionUSD,
+        precioInstalacion: hdPrecioInstalacion,
+        ...(hdConLista
+          ? {
+              lista: {
+                tela: estadoHD.tela,
+                estampada: estadoHD.estampada,
+                soloTela: estadoHD.soloTela,
+                tuboElegido: estadoHD.tuboElegido,
+                tubo: resultadoHD.tubo,
+                usdLista: resultadoHD.usdLista,
+                descuentos: resultadoHD.descuentos,
+                valeHasta: resultadoHD.valeHasta,
+              },
+            }
+          : {}),
+      }
     }
     return { tipo: "DIRECTO_MG", precio: precioDirecto }
   }
@@ -604,10 +661,41 @@ export function PresupuestoCalculadoraModal({
             <div className="space-y-4">
               <div className="rounded-lg bg-emerald-50 p-3 border border-emerald-200 text-xs text-emerald-900">
                 Fórmula oficial HD: Precio USD × 1.21 (IVA) × 1.5 (Ganancia 50%) × Cotización ($) + Instalación ($40k).
+                {hdConLista && " El USD sale de la lista Sunset: tela × m² + accionamiento × ancho, menos los descuentos vigentes."}
               </div>
 
+              {telasHD.length > 0 && (
+                <div className="flex rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setHdConLista(true)}
+                    className={`flex-1 rounded-md px-3 py-1.5 ${hdConLista ? "bg-white text-emerald-700 shadow-xs" : "text-slate-500"}`}
+                  >
+                    Enrollable con la lista HD
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHdConLista(false)}
+                    className={`flex-1 rounded-md px-3 py-1.5 ${!hdConLista ? "bg-white text-emerald-700 shadow-xs" : "text-slate-500"}`}
+                  >
+                    USD a mano (otros productos)
+                  </button>
+                </div>
+              )}
+
+              {hdConLista && (
+                <CalculoHunterDouglas
+                  lista={listaHD}
+                  vigencia={datosHD?.vigencia ?? null}
+                  estado={estadoHD}
+                  onCambiar={setEstadoHD}
+                  resultado={resultadoHD}
+                  telaMedicion={telaMedicionHD}
+                />
+              )}
+
               <div className="grid grid-cols-2 gap-3">
-                <div>
+                <div className={hdConLista ? "hidden" : ""}>
                   <label className="text-xs font-bold text-slate-700">
                     Precio de lista Hunter Douglas (U$S)
                   </label>
@@ -745,6 +833,7 @@ export function PresupuestoCalculadoraModal({
               type="button"
               disabled={
                 (tipo === "LISTA_RS" && resultadoRS?.precio == null) ||
+                (tipo === "HUNTER_DOUGLAS" && hdConLista && resultadoHD.usd === null) ||
                 ((tipo === "TRADICIONAL_ESTANDAR" || tipo === "TRADICIONAL_INVERTIDO") && resultadoTrad.precio === null)
               }
               onClick={() => {

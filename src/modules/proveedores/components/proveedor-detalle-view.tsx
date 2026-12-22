@@ -35,6 +35,8 @@ import type {
   IPrecioPlanilla,
 } from "../types"
 import { ListaPreciosProveedor } from "./lista-precios-proveedor"
+import { DescuentosProveedor } from "./descuentos-proveedor"
+import { SECCION_TELAS_HD, type IDescuentoHD } from "@/modules/presupuestos/lib/hunter-douglas"
 import { TablasMedidaProveedor } from "./tablas-medida-proveedor"
 import { PlanillaPreciosProveedor } from "./planilla-precios-proveedor"
 import { ListaArchivoProveedor } from "./lista-archivo-proveedor"
@@ -63,6 +65,8 @@ interface ProveedorDetalleViewProps {
   }>
   /** Lista de precios del proveedor (vacía si el usuario no puede ver costos) */
   listaPrecios: IListaPrecioItem[]
+  /** Descuentos cargados a mano (Hunter Douglas) */
+  descuentos?: IDescuentoHD[]
   tablasMedida?: IResumenTablaMedida[]
   /** Precios copiados de la planilla de Google Sheets del proveedor */
   preciosPlanilla?: IPrecioPlanilla[]
@@ -80,6 +84,7 @@ export function ProveedorDetalleView({
   ordenesCompra,
   catalogoProductos,
   listaPrecios,
+  descuentos = [],
   tablasMedida = [],
   preciosPlanilla = [],
   listaArchivo = null,
@@ -250,6 +255,16 @@ export function ProveedorDetalleView({
           puedeAdministrar={puedeAdministrar}
           proveedorId={proveedor.id}
           puedeSubirRoller={proveedor.marcas.includes("RS")}
+        />
+      )}
+
+      {/* ── DESCUENTOS (Hunter Douglas: promociones con fechas y el 2 % Sunset) ── */}
+      {puedeVerCostos && proveedor.marcas.includes("HD") && (
+        <DescuentosProveedor
+          proveedorId={proveedor.id}
+          descuentos={descuentos}
+          telas={listaPrecios.filter((i) => i.seccion === SECCION_TELAS_HD).map((i) => i.descripcion)}
+          puedeAdministrar={puedeAdministrar}
         />
       )}
 

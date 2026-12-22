@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition, useEffect, useRef, useMemo } from "react"
+import type { IDatosHD } from "../lib/hunter-douglas"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import {
@@ -103,6 +104,8 @@ interface PresupuestoFormProps {
   telasTradicional?: ITelaTradicional[]
   /** Cotización del dólar HD: la última que se cargó */
   cotizacionHD?: number
+  /** Lista HD Sunset y descuentos para la calculadora */
+  datosHD?: IDatosHD
 }
 
 export function PresupuestoForm({
@@ -115,6 +118,7 @@ export function PresupuestoForm({
   preciosPT = [],
   telasTradicional = [],
   cotizacionHD: cotizacionHDInicial,
+  datosHD,
 }: PresupuestoFormProps) {
   // Se actualiza al aplicar un precio HD con otra cotización (queda guardada para los próximos)
   const [cotizacionHD, setCotizacionHD] = useState(cotizacionHDInicial)
@@ -1430,6 +1434,7 @@ export function PresupuestoForm({
           preciosPT={preciosPT}
           cotizacionHD={cotizacionHD}
           onCotizacionHDCambiada={setCotizacionHD}
+          datosHD={datosHD}
           anchoInicial={items[calculadoraIndex].ancho}
           altoInicial={items[calculadoraIndex].alto}
           cantidadInicial={items[calculadoraIndex].cantidad}

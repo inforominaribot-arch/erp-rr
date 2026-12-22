@@ -164,6 +164,22 @@ export const formulaDirectaSchema = z.discriminatedUnion("tipo", [
     precioUSD: z.number().min(0),
     cotizacionUSD: z.number().min(0),
     precioInstalacion: z.number().min(0),
+    // Calculado con la lista HD (sin esto: USD cargado a mano)
+    lista: z
+      .object({
+        tela: z.string().max(80),
+        estampada: z.boolean(),
+        soloTela: z.boolean(),
+        /** Accionamiento elegido a mano (null = el más barato que entra en la grilla) */
+        tuboElegido: z.string().max(10).nullable(),
+        tubo: z.string().max(10).nullable(),
+        usdLista: z.number().min(0),
+        descuentos: z
+          .array(z.object({ nombre: z.string().max(80), porcentaje: z.number(), valeHasta: z.string().max(10).nullable() }))
+          .max(20),
+        valeHasta: z.string().max(10).nullable(),
+      })
+      .optional(),
   }),
   z.object({ tipo: z.literal("DIRECTO_MG"), precio: z.number().min(0) }),
 ])

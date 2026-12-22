@@ -2,6 +2,8 @@
 // Consultas de solo lectura a la base de datos mediante Prisma ORM
 
 import { prisma } from "@/lib/prisma"
+import { serializarDescuentoHD } from "@/modules/presupuestos/queries"
+import type { IDescuentoHD } from "@/modules/presupuestos/lib/hunter-douglas"
 import type { Prisma, Proveedor, OrdenCompra, ItemOrdenCompra } from "@prisma/client"
 import type {
   IProveedor,
@@ -736,6 +738,22 @@ export async function obtenerPreciosPlanilla(proveedorId: string): Promise<IPrec
     }))
   } catch (error) {
     console.error("Error al obtener los precios de la planilla del proveedor:", error)
+    return []
+  }
+}
+
+// ─── Descuentos del proveedor ────────────────────────────────────────────────
+
+/** Descuentos activos del proveedor (ej: promociones de Hunter Douglas), para la ficha */
+export async function obtenerDescuentosProveedor(proveedorId: string): Promise<IDescuentoHD[]> {
+  try {
+    const filas = await prisma.descuentoProveedor.findMany({
+      where: { proveedorId, activo: true },
+      orderBy: [{ hasta: { sort: "asc", nulls: "last" } }, { creadoEn: "asc" }],
+    })
+    return filas.map(serializarDescuentoHD)
+  } catch (error) {
+    console.error("Error al obtener los descuentos del proveedor:", error)
     return []
   }
 }

@@ -6,6 +6,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { autenticarPeticionApi } from "@/lib/api-auth"
+import { avisarDescuentosVencidos } from "@/modules/proveedores/lib/descuentos"
 
 const CANTIDAD_A_MOSTRAR = 30
 
@@ -19,6 +20,8 @@ export async function GET(req: Request) {
   if (!auth.autenticado) return NextResponse.json({ success: false, error: "No autorizado" }, { status: 401 })
 
   try {
+    // Descuentos de proveedores que dejaron de valer: deja el aviso antes de leer la lista
+    await avisarDescuentosVencidos().catch((e) => console.error("Error al revisar los descuentos vencidos:", e))
     const [noLeidas, avisos] = await Promise.all([
       prisma.notificacionTablet.count({ where: { leida: false } }),
       prisma.notificacionTablet.findMany({ orderBy: { creadoEn: "desc" }, take: CANTIDAD_A_MOSTRAR }),

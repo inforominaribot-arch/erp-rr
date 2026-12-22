@@ -12,6 +12,7 @@ import type { Prisma, ItemPresupuesto, Presupuesto, Cliente, Comanda } from "@pr
 import { asegurarPlanillaReciente } from "@/modules/proveedores/lib/sincronizar-planilla"
 import type { IPrecioInsumoPT } from "./lib/toldo-pergola"
 import { VALORES_DEFECTO_PRECIOS } from "./lib/calculadora-precios"
+import type { IDatosHD, IDescuentoHD } from "./lib/hunter-douglas"
 import type { FiltrosPresupuestoInput } from "./schemas"
 import { serializarAvisoMedida } from "@/modules/mediciones/types"
 import type { ICaracteristicasItem } from "@/modules/mediciones/types"
@@ -511,5 +512,66 @@ export async function obtenerCotizacionHD(): Promise<number> {
     return Number.isFinite(valor) && valor > 0 ? valor : VALORES_DEFECTO_PRECIOS.cotizacionUsdHD
   } catch {
     return VALORES_DEFECTO_PRECIOS.cotizacionUsdHD
+  }
+}
+
+// ─── Hunter Douglas: lista Sunset y descuentos ───────────────────────────────
+
+
+const fechaISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
+
+/** Descuento guardado → como lo usa el cálculo (las fechas son @db.Date: se leen en UTC) */
+export function serializarDescuentoHD(d: {
+  id: string
+  nombre: string
+  porcentaje: Prisma.Decimal | number
+  familia: string
+  tiposTela: string[]
+  telas: string[]
+  desde: Date | null
+  hasta: Date | null
+  activo: boolean
+}): IDescuentoHD {
+  return {
+    id: d.id,
+    nombre: d.nombre,
+    porcentaje: Number(d.porcentaje),
+    familia: d.familia,
+    tiposTela: d.tiposTela,
+    telas: d.telas,
+    desde: fechaISO(d.desde),
+    hasta: fechaISO(d.hasta),
+    activo: d.activo,
+  }
+}
+
+/** Lista HD (enrollables) y descuentos activos del proveedor de la marca HD, para la calculadora. */
+export async function obtenerDatosHD(): Promise<IDatosHD> {
+  try {
+    const proveedor = await prisma.proveedor.findFirst({
+      where: { activo: true, marcas: { has: "HD" } },
+      orderBy: { nombre: "asc" },
+      select: { id: true },
+    })
+    if (!proveedor) return { lista: [], descuentos: [], vigencia: null }
+    const [items, descuentos] = await Promise.all([
+      prisma.listaPrecioItem.findMany({
+        where: { proveedorId: proveedor.id, activo: true },
+        orderBy: [{ orden: "asc" }, { descripcion: "asc" }],
+        select: { id: true, seccion: true, descripcion: true, unidad: true, precio: true, vigencia: true },
+      }),
+      prisma.descuentoProveedor.findMany({
+        where: { proveedorId: proveedor.id, activo: true },
+        orderBy: { creadoEn: "asc" },
+      }),
+    ])
+    return {
+      lista: items.map((i) => ({ id: i.id, seccion: i.seccion, descripcion: i.descripcion, unidad: i.unidad, precio: Number(i.precio) })),
+      descuentos: descuentos.map(serializarDescuentoHD),
+      vigencia: items.find((i) => i.vigencia)?.vigencia ?? null,
+    }
+  } catch (error) {
+    console.error("Error al obtener la lista HD:", error)
+    return { lista: [], descuentos: [], vigencia: null }
   }
 }

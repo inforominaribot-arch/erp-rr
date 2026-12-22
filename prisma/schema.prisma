@@ -466,6 +466,7 @@ model Proveedor {
   preciosMedida   PrecioMedidaItem[]
   preciosPlanilla PrecioPlanillaItem[]
   telas           ListaTelaItem[]
+  descuentos      DescuentoProveedor[]
 
   @@map("proveedores")
 }
@@ -555,6 +556,31 @@ model PrecioMedidaItem {
   @@unique([proveedorId, modelo, tabla, anchoDesde, altoDesde])
   @@index([proveedorId, modelo])
   @@map("precios_por_medida")
+}
+
+// Descuento del proveedor que se carga a mano (ej: promociones de Hunter Douglas). Baja el precio al cliente.
+// desde / hasta null = siempre (ej: 2% Sunset). En los presupuestos deja de valer 2 días antes de "hasta".
+// familia: "TODAS" | "ENROLLABLE" · tiposTela / telas vacíos = todas.
+model DescuentoProveedor {
+  id             String    @id @default(uuid())
+  proveedorId    String    @map("proveedor_id")
+  nombre         String
+  porcentaje     Decimal   @db.Decimal(5, 2)
+  familia        String    @default("TODAS")
+  tiposTela      String[]  @default([]) @map("tipos_tela")
+  telas          String[]  @default([])
+  desde          DateTime? @db.Date
+  hasta          DateTime? @db.Date
+  activo         Boolean   @default(true)
+  // Cuándo se avisó en la campana que el descuento dejó de valer
+  avisoVencidoEn DateTime? @map("aviso_vencido_en")
+  creadoEn       DateTime  @default(now()) @map("creado_en")
+  actualizadoEn  DateTime  @updatedAt @map("actualizado_en")
+
+  proveedor Proveedor @relation(fields: [proveedorId], references: [id], onDelete: Cascade)
+
+  @@index([proveedorId, activo])
+  @@map("descuentos_proveedor")
 }
 
 // Precio de un insumo copiado de la planilla de Google Sheets del proveedor (ej: PRINTEMPS, toldos).

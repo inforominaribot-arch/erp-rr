@@ -876,3 +876,83 @@ export async function aplicarListaRollerAction(
     return { success: false, error: error instanceof Error ? error.message : "No se pudo cargar la lista." }
   }
 }
+
+// ─── Descuentos del proveedor (ej: promociones de Hunter Douglas) ─────────────
+
+const fechaDescuentoSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida")
+  .nullable()
+
+const descuentoProveedorSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    proveedorId: z.string().uuid(),
+    nombre: z.string().trim().min(1, "Poné un nombre").max(80),
+    porcentaje: z.number().gt(0, "El porcentaje tiene que ser mayor a 0").max(90, "Máximo 90 %"),
+    familia: z.enum(["TODAS", "ENROLLABLE"]),
+    tiposTela: z.array(z.enum(["BLACK_OUT", "SCREEN", "DECORATIVA", "ESPECIAL"])).max(4),
+    telas: z.array(z.string().trim().min(1).max(80)).max(40),
+    desde: fechaDescuentoSchema,
+    hasta: fechaDescuentoSchema,
+  })
+  .refine((d) => !d.desde || !d.hasta || d.desde <= d.hasta, { message: "La fecha de fin es anterior al inicio" })
+
+export type DescuentoProveedorInput = z.infer<typeof descuentoProveedorSchema>
+
+const aFecha = (f: string | null) => (f ? new Date(`${f}T00:00:00.000Z`) : null)
+
+async function revalidarDescuentos(proveedorId: string) {
+  revalidatePath(`/proveedores/${proveedorId}`)
+  revalidatePath("/presupuestos", "layout")
+}
+
+/** Crea o edita un descuento. Si cambia la fecha de fin, se vuelve a avisar cuando venza. */
+export async function guardarDescuentoProveedor(input: DescuentoProveedorInput): Promise<ActionResponse<{ id: string }>> {
+  try {
+    const auth = await tienePermisoModuloProveedores("administracion")
+    if (!auth.permitido || !auth.puedeAdministrar) {
+      return { success: false, error: auth.error || "No tenés permisos para cargar descuentos." }
+    }
+    const v = descuentoProveedorSchema.safeParse(input)
+    if (!v.success) return { success: false, error: v.error.issues.map((e) => e.message).join(", ") }
+    const { id, proveedorId, desde, hasta, ...resto } = v.data
+    const data = { ...resto, porcentaje: Math.round(resto.porcentaje * 100) / 100, desde: aFecha(desde), hasta: aFecha(hasta) }
+
+    if (id) {
+      const existente = await prisma.descuentoProveedor.findUnique({ where: { id } })
+      if (!existente || existente.proveedorId !== proveedorId) return { success: false, error: "El descuento no existe." }
+      const cambioFin = (existente.hasta?.toISOString().slice(0, 10) ?? null) !== hasta
+      await prisma.descuentoProveedor.update({
+        where: { id },
+        data: { ...data, ...(cambioFin ? { avisoVencidoEn: null } : {}) },
+      })
+      await revalidarDescuentos(proveedorId)
+      return { success: true, data: { id } }
+    }
+    const creado = await prisma.descuentoProveedor.create({ data: { ...data, proveedorId } })
+    await revalidarDescuentos(proveedorId)
+    return { success: true, data: { id: creado.id } }
+  } catch (error) {
+    console.error("Error al guardar el descuento del proveedor:", error)
+    return { success: false, error: "No se pudo guardar el descuento." }
+  }
+}
+
+/** Saca un descuento (queda guardado como inactivo, deja de aplicarse en los presupuestos). */
+export async function quitarDescuentoProveedor(id: string): Promise<ActionResponse<null>> {
+  try {
+    const auth = await tienePermisoModuloProveedores("administracion")
+    if (!auth.permitido || !auth.puedeAdministrar) {
+      return { success: false, error: auth.error || "No tenés permisos para cargar descuentos." }
+    }
+    const existente = await prisma.descuentoProveedor.findUnique({ where: { id: String(id) } })
+    if (!existente) return { success: false, error: "El descuento no existe." }
+    await prisma.descuentoProveedor.update({ where: { id: existente.id }, data: { activo: false } })
+    await revalidarDescuentos(existente.proveedorId)
+    return { success: true, data: null }
+  } catch (error) {
+    console.error("Error al quitar el descuento del proveedor:", error)
+    return { success: false, error: "No se pudo quitar el descuento." }
+  }
+}

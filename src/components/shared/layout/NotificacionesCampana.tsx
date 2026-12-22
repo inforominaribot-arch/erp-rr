@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Bell, Tablet, CheckCircle2, CircleDashed, X } from "lucide-react"
+import { Bell, Tablet, CheckCircle2, CircleDashed, Tag, X } from "lucide-react"
 
 interface IAviso {
   id: string
@@ -125,6 +125,7 @@ export function NotificacionesCampana() {
     setEmergente(null)
     if (!aviso.leida) void marcar({ id: aviso.id })
     if (TIPOS_EMERGENTES.includes(aviso.tipo)) router.push("/instalaciones")
+    else if (aviso.tipo === "DESCUENTO_VENCIDO") router.push("/proveedores/descuentos")
     else if (aviso.medicionId) router.push(`/mediciones/${aviso.medicionId}`)
     else if (aviso.clienteId) router.push(`/clientes/${aviso.clienteId}`)
     else if (aviso.arquitectoId && aviso.tipo !== "ARQUITECTO_BORRADO") router.push(`/arquitectos/${aviso.arquitectoId}`)
@@ -229,6 +230,9 @@ function IconoAviso({ tipo, leida, grande = false }: { tipo: string; leida: bool
   const tam = grande ? "h-5 w-5" : "h-3.5 w-3.5"
   if (tipo === "COMANDA_LISTA" || tipo === "INSTALACION_COMPLETA") {
     return <CheckCircle2 className={`mt-0.5 ${tam} shrink-0 ${leida ? "text-slate-400" : "text-emerald-600"}`} />
+  }
+  if (tipo === "DESCUENTO_VENCIDO") {
+    return <Tag className={`mt-0.5 ${tam} shrink-0 ${leida ? "text-slate-400" : "text-rose-600"}`} />
   }
   if (tipo === "INSTALACION_PARCIAL") {
     return <CircleDashed className={`mt-0.5 ${tam} shrink-0 ${leida ? "text-slate-400" : "text-amber-600"}`} />
