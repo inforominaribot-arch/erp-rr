@@ -96,7 +96,7 @@ export function ConfiguracionModalMobile({
                 required
                 value={erpUrl}
                 onChange={(e) => setErpUrl(e.target.value)}
-                placeholder="https://erp-rr.vercel.app"
+                placeholder="https://rr-erp-rr-57d6.vercel.app"
                 className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
               />
             </div>

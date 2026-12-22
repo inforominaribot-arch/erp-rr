@@ -19,7 +19,8 @@ export interface MobileConfig {
 }
 
 const DEFAULT_CONFIG: MobileConfig = {
-  erpUrl: "https://erp-rr.vercel.app",
+  // erp-rr.vercel.app es de otra empresa: el ERP está en rr-erp-rr-57d6.vercel.app
+  erpUrl: "https://rr-erp-rr-57d6.vercel.app",
   apiKey: "",
   ultimoSync: null,
   ultimaDescarga: null,
@@ -410,7 +411,8 @@ export async function obtenerConfiguracion(): Promise<MobileConfig> {
     const { value: ultimaDescarga } = await Preferences.get({ key: "ultima_descarga" })
 
     return {
-      erpUrl: erpUrl || DEFAULT_CONFIG.erpUrl,
+      // La dirección vieja de fábrica (erp-rr.vercel.app) es de otra empresa: se corrige sola
+      erpUrl: erpUrl && !/^https?:\/\/erp-rr\.vercel\.app\/?$/i.test(erpUrl.trim()) ? erpUrl : DEFAULT_CONFIG.erpUrl,
       apiKey: apiKey || DEFAULT_CONFIG.apiKey,
       ultimoSync: ultimoSync || null,
       ultimaDescarga: ultimaDescarga || null,
