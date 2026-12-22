@@ -1,7 +1,8 @@
 "use client"
 
 // Selector de tela de la lista de precios (telas tildadas "vendemos") + color según la tela elegida.
-// Se usa en las capas Roller, Roller Mot y Bandas RS del formulario de cortina; en el resto de las capas
+// Se usa en las capas Roller, Roller Mot y Bandas RS, y Roller / Roller Mot HD (lista Sunset, el color se escribe
+// porque la lista de HD no trae colores) del formulario de cortina; en el resto de las capas
 // (o si no hay lista cargada, ej: tablet sin sincronizar) queda el texto libre de siempre.
 // Las telas llegan por contexto: en la web desde el servidor y en la tablet desde la copia local.
 
@@ -60,8 +61,10 @@ export function nombreTelaElegida(tela: Pick<ITelaMedicion, "descripcion">, colo
 }
 
 interface SelectorTelaListaProps {
-  /** true si la capa es RS (Roller, Roller Mot o Bandas) */
+  /** true si la capa se elige de la lista (RS: Roller, Roller Mot o Bandas · HD: Roller o Roller Mot) */
   usarLista: boolean
+  /** De qué lista: RS (por defecto) o Hunter Douglas */
+  marca?: "RS" | "HD"
   /** Bandas verticales usa las telas "(BV)" */
   esBandas: boolean
   /** Capa Tradicional: al escribir se sugieren las telas de las listas de las tiendas */
@@ -74,6 +77,7 @@ interface SelectorTelaListaProps {
 
 export function SelectorTelaLista({
   usarLista,
+  marca = "RS",
   esBandas,
   tradicional = false,
   valor,
@@ -85,7 +89,11 @@ export function SelectorTelaLista({
   const nombresTradicional = useTelasTradicional()
   const idSugerencias = useId()
   const sugerir = tradicional && nombresTradicional.length > 0
-  const telas = todas.filter((t) => (esBandas ? t.categoria === "BANDAS_VERTICALES" : t.categoria === "TELA"))
+  const telas = todas.filter(
+    (t) => (t.marca ?? "RS") === marca && (esBandas ? t.categoria === "BANDAS_VERTICALES" : t.categoria === "TELA")
+  )
+  // Telas sin colores en la lista (HD): el color se escribe a mano
+  const colorEscrito = marca === "HD"
 
   if (!usarLista || telas.length === 0) {
     return (
@@ -136,6 +144,18 @@ export function SelectorTelaLista({
             </option>
           ))}
         </select>
+        {colorEscrito && tela && tela.colores.length === 0 ? (
+          <input
+            type="text"
+            value={valor.colorTela ?? ""}
+            onChange={(e) => {
+              const color = e.target.value || null
+              onCambiar({ nombreTela: nombreTelaElegida(tela, color?.trim() || null), telaId: tela.id, colorTela: color })
+            }}
+            placeholder="Color (ej: Gris claro)"
+            className={claseSelect}
+          />
+        ) : (
         <select
           value={valor.colorTela ?? ""}
           disabled={!tela || tela.colores.length === 0}
@@ -153,6 +173,7 @@ export function SelectorTelaLista({
             </option>
           ))}
         </select>
+        )}
       </div>
       {!tela && valor.nombreTela.trim() && (
         <p className="text-[11px] text-amber-700">

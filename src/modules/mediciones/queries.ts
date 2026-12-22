@@ -2,6 +2,7 @@
 // Consultas de solo-lectura con Prisma
 
 import { obtenerTelasTradicional } from "@/modules/presupuestos/queries"
+import { SECCION_TELAS_HD } from "@/modules/presupuestos/lib/hunter-douglas"
 import { prisma } from "@/lib/prisma"
 import type { FiltrosMedicionInput } from "./schemas"
 import type { IMedicion, IItemMedicion, IAmbiente, ITelaMedicion } from "./types"
@@ -253,9 +254,9 @@ export async function obtenerMetricasMediciones() {
   }
 }
 
-// ─── Telas de la lista de precios RS para el selector de la medición ─────────
+// ─── Telas de las listas de precios RS y HD para el selector de la medición ───
 
-/** Telas tildadas "vendemos" de la lista del proveedor RS (sin precios). */
+/** Telas tildadas "vendemos" de las listas de RS y de Hunter Douglas (sin precios). */
 export async function obtenerTelasParaMedicion(): Promise<ITelaMedicion[]> {
   try {
     const items = await prisma.listaPrecioItem.findMany({
@@ -264,12 +265,17 @@ export async function obtenerTelasParaMedicion(): Promise<ITelaMedicion[]> {
         vendemos: true,
         unidad: "m2",
         categoria: { in: ["TELA", "BANDAS_VERTICALES"] },
-        proveedor: { activo: true, marcas: { has: "RS" } },
+        OR: [
+          { proveedor: { activo: true, marcas: { has: "RS" } } },
+          // HD: solo las telas de enrollables (las estampadas se eligen en la calculadora del presupuesto)
+          { proveedor: { activo: true, marcas: { has: "HD" } }, seccion: SECCION_TELAS_HD },
+        ],
       },
       orderBy: [{ orden: "asc" }, { descripcion: "asc" }],
-      select: { id: true, descripcion: true, colores: true, categoria: true },
+      select: { id: true, descripcion: true, colores: true, categoria: true, proveedor: { select: { marcas: true } } },
     })
     return items.map((it) => ({
+      marca: it.proveedor.marcas.includes("RS") ? ("RS" as const) : ("HD" as const),
       id: it.id,
       descripcion: it.descripcion,
       colores: (it.colores || "").split("/").map((c) => c.trim()).filter(Boolean),

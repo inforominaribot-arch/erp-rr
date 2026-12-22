@@ -156,6 +156,8 @@ export interface ITelaMedicion {
   descripcion: string
   colores: string[]
   categoria: "TELA" | "BANDAS_VERTICALES"
+  /** Proveedor de la lista (las copias viejas de la tablet no lo traen: son RS) */
+  marca?: "RS" | "HD"
 }
 
 // ─── Estructuras para Capas de Telas ──────────────────────────────────────────

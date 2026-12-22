@@ -57,7 +57,7 @@ import {
 import { fmtMedida } from "@/lib/utils"
 import { marcaPrincipalCortina } from "../lib/marcas"
 import { tipoDeCapa } from "../lib/cortinas-fisicas"
-import { SelectorTelaLista, useCeldasMosquitero, type ValorTela } from "./selector-tela-lista"
+import { SelectorTelaLista, useCeldasMosquitero, useTelasLista, type ValorTela } from "./selector-tela-lista"
 import {
   MODELOS_MOSQUITERO as MODELOS_MOSQUITERO_TODOS,
   PERFIL_FIJO_MOSQUITERO,
@@ -159,6 +159,7 @@ export function CortinaItemForm({
   // ─── Campos Comunes (sin preselección) ───
   // ─── Mosquitero MagicRoll (tipo Mosquera) ───
   const celdasMosquitero = useCeldasMosquitero()
+  const telasListaTodas = useTelasLista()
   const [mosqModelo, setMosqModelo] = useState<ModeloMosquitero | null>(
     caracInicial?.mosquitero?.modelo ?? null
   )
@@ -941,17 +942,28 @@ export function CortinaItemForm({
   const tipoFisicoGaza = caracteristicasActuales ? tipoDeCapa(caracteristicasActuales, "GAZA") : null
   const tipoFisicoBO = caracteristicasActuales ? tipoDeCapa(caracteristicasActuales, "BO") : null
   const capaConLista = (t: string | null) => t === "Roller" || t === "Roller Mot" || t === "Bandas verticales"
-  const usarListaGaza = marcaGaza === "RS" && capaConLista(tipoFisicoGaza)
-  const usarListaBO = marcaBO === "RS" && capaConLista(tipoFisicoBO)
+  // HD (lista Sunset): solo enrollables
+  const capaConListaHD = (t: string | null) => t === "Roller" || t === "Roller Mot"
+  const listaDeMarca = (m: string | null, t: string | null) => (m === "RS" && capaConLista(t)) || (m === "HD" && capaConListaHD(t))
+  const usarListaGaza = listaDeMarca(marcaGaza, tipoFisicoGaza)
+  const usarListaBO = listaDeMarca(marcaBO, tipoFisicoBO)
+  const marcaListaGaza = marcaGaza === "HD" ? ("HD" as const) : ("RS" as const)
+  const marcaListaBO = marcaBO === "HD" ? ("HD" as const) : ("RS" as const)
   const gazaEsBandas = tipoFisicoGaza === "Bandas verticales"
   const boEsBandas = tipoFisicoBO === "Bandas verticales"
   // Capas tradicionales: al escribir la tela se sugieren las de las listas de las tiendas
   const gazaEsTradicional = tipoFisicoGaza === "Tradicional" || tipoFisicoGaza === "Tradicional Mot"
   const boEsTradicional = tipoFisicoBO === "Tradicional" || tipoFisicoBO === "Tradicional Mot"
-  // Si la capa deja de ser RS, la tela vuelve a ser texto libre
-  if (caracteristicasActuales?.gaza && !usarListaGaza) {
+  // Si la capa deja de usar la lista (o cambia de RS a HD), la tela elegida de la otra lista no se guarda
+  const telaDeMarca = (id: string | null | undefined, m: "RS" | "HD") =>
+    !id || telasListaTodas.length === 0 || telasListaTodas.some((t) => t.id === id && (t.marca ?? "RS") === m)
+  if (caracteristicasActuales?.gaza && (!usarListaGaza || !telaDeMarca(caracteristicasActuales.gaza.telaId, marcaListaGaza))) {
     caracteristicasActuales.gaza.telaId = null
     caracteristicasActuales.gaza.colorTela = null
+  }
+  if (caracteristicasActuales?.bo && !esToldo && usarListaBO && !telaDeMarca(caracteristicasActuales.bo.telaId, marcaListaBO)) {
+    caracteristicasActuales.bo.telaId = null
+    caracteristicasActuales.bo.colorTela = null
   }
   if (caracteristicasActuales?.bo && !usarListaBO && !esToldo) {
     caracteristicasActuales.bo.telaId = null
@@ -2160,6 +2172,7 @@ export function CortinaItemForm({
                       </label>
                       <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -2432,6 +2445,7 @@ export function CortinaItemForm({
                       </label>
                       <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -2658,6 +2672,7 @@ export function CortinaItemForm({
                       </label>
                       <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -2828,6 +2843,7 @@ export function CortinaItemForm({
                       </label>
                       <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -3662,6 +3678,7 @@ export function CortinaItemForm({
                             </label>
                             <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -3934,6 +3951,7 @@ export function CortinaItemForm({
                             </label>
                             <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -4160,6 +4178,7 @@ export function CortinaItemForm({
                             </label>
                             <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -4332,6 +4351,7 @@ export function CortinaItemForm({
                             </label>
                             <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -4726,6 +4746,7 @@ export function CortinaItemForm({
                         </label>
                         <SelectorTelaLista
                         usarLista={usarListaGaza}
+                        marca={marcaListaGaza}
                         esBandas={gazaEsBandas}
                         tradicional={gazaEsTradicional}
                         valor={{ nombreTela: nombreTelaGaza, telaId: telaIdGaza, colorTela: colorTelaGaza }}
@@ -5191,6 +5212,7 @@ export function CortinaItemForm({
                         </label>
                         <SelectorTelaLista
                           usarLista={usarListaBO}
+                          marca={marcaListaBO}
                           esBandas={boEsBandas}
                           tradicional={boEsTradicional}
                           valor={{ nombreTela: nombreTelaBO, telaId: telaIdBO, colorTela: colorTelaBO }}
