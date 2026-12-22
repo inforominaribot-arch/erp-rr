@@ -1,7 +1,7 @@
 "use client"
 
 // Selector de tela de la lista de precios (telas tildadas "vendemos") + color según la tela elegida.
-// Se usa en las capas Roller, Roller Mot y Bandas RS, y Roller / Roller Mot HD (lista Sunset, el color se escribe
+// Se usa en las capas Roller, Roller Mot y Bandas de RS y de HD (lista Sunset: el color se escribe
 // porque la lista de HD no trae colores) del formulario de cortina; en el resto de las capas
 // (o si no hay lista cargada, ej: tablet sin sincronizar) queda el texto libre de siempre.
 // Las telas llegan por contexto: en la web desde el servidor y en la tablet desde la copia local.
@@ -61,7 +61,7 @@ export function nombreTelaElegida(tela: Pick<ITelaMedicion, "descripcion">, colo
 }
 
 interface SelectorTelaListaProps {
-  /** true si la capa se elige de la lista (RS: Roller, Roller Mot o Bandas · HD: Roller o Roller Mot) */
+  /** true si la capa se elige de la lista (Roller, Roller Mot o Bandas, de RS o HD) */
   usarLista: boolean
   /** De qué lista: RS (por defecto) o Hunter Douglas */
   marca?: "RS" | "HD"

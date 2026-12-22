@@ -942,8 +942,8 @@ export function CortinaItemForm({
   const tipoFisicoGaza = caracteristicasActuales ? tipoDeCapa(caracteristicasActuales, "GAZA") : null
   const tipoFisicoBO = caracteristicasActuales ? tipoDeCapa(caracteristicasActuales, "BO") : null
   const capaConLista = (t: string | null) => t === "Roller" || t === "Roller Mot" || t === "Bandas verticales"
-  // HD (lista Sunset): solo enrollables
-  const capaConListaHD = (t: string | null) => t === "Roller" || t === "Roller Mot"
+  // HD (lista Sunset): enrollables y bandas verticales
+  const capaConListaHD = (t: string | null) => t === "Roller" || t === "Roller Mot" || t === "Bandas verticales"
   const listaDeMarca = (m: string | null, t: string | null) => (m === "RS" && capaConLista(t)) || (m === "HD" && capaConListaHD(t))
   const usarListaGaza = listaDeMarca(marcaGaza, tipoFisicoGaza)
   const usarListaBO = listaDeMarca(marcaBO, tipoFisicoBO)

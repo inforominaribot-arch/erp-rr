@@ -21,7 +21,17 @@ import { CalculoListaRS } from "./calculo-lista-rs"
 import { CalculoToldoPT } from "./calculo-toldo-pt"
 import { CalculoTradicional } from "./calculo-tradicional"
 import { CalculoHunterDouglas, type EstadoCalculoHD } from "./calculo-hunter-douglas"
-import { buscarTelaHD, calcularCortinaHD, telasDeLista, type IDatosHD, type TuboHD } from "../lib/hunter-douglas"
+import {
+  buscarTelaHD,
+  calcularCortinaHD,
+  laminaDeMedicion,
+  sugerirFamiliaHD,
+  telasDeLista,
+  type FamiliaHD,
+  type IDatosHD,
+  type OpcionHD,
+  type TuboHD,
+} from "../lib/hunter-douglas"
 import type { ICaracteristicasItem } from "@/modules/mediciones/types"
 import { tipoDeCapa } from "@/modules/mediciones/lib/cortinas-fisicas"
 import {
@@ -226,28 +236,58 @@ export function PresupuestoCalculadoraModal({
 
   // 4b. Hunter Douglas con la lista Sunset (si hay lista cargada; lo viejo cargado a mano sigue a mano)
   const listaHD = datosHD?.lista ?? []
-  const telasHD = telasDeLista(listaHD)
+  const hayListaHD = telasDeLista(listaHD).length > 0
   const telaMedicionHD =
     (capaFila === "BO" ? caracteristicasFila?.bo?.nombreTela : caracteristicasFila?.gaza?.nombreTela) || null
-  const [hdConLista, setHdConLista] = useState<boolean>(telasHD.length > 0 && (!hdGuardado || Boolean(hdGuardado.lista)))
+  const [hdConLista, setHdConLista] = useState<boolean>(hayListaHD && (!hdGuardado || Boolean(hdGuardado.lista)))
   const [estadoHD, setEstadoHD] = useState<EstadoCalculoHD>(() => {
     const g = hdGuardado?.lista
-    if (g) return { tela: g.tela, estampada: g.estampada, soloTela: g.soloTela, tuboElegido: (g.tuboElegido as TuboHD | null) ?? null }
+    if (g) {
+      return {
+        familia: (g.familia as FamiliaHD | undefined) ?? "ENROLLABLE",
+        tela: g.tela,
+        tela2: g.tela2 ?? "",
+        opciones: { ...(g.opciones ?? {}), soloTela: g.soloTela, estampada: g.estampada } as Partial<Record<OpcionHD, boolean>>,
+        tuboElegido: (g.tuboElegido as TuboHD | null) ?? null,
+        accionamiento: g.accionamiento ?? null,
+        extras: (g.extras ?? []).map((e) => ({ id: e.id, cantidad: e.cantidad })),
+      }
+    }
+    // Tipo de cortina según la medición y la descripción de la fila (aluminio, bandas, Dúo...)
+    const c = caracteristicasFila
+    const tipoCapa = capaFila === "BO" ? c?.tipoCapaBO : capaFila === "GAZA" ? c?.tipoCapaGaza : null
+    const familia = sugerirFamiliaHD(descripcionInicial, `${c?.tipo ?? ""} ${tipoCapa ?? ""}`)
+    const telas = telasDeLista(listaHD, familia)
+    // Tela: la de la medición (o la lámina del aluminio); si no hay, la que diga la descripción (ej: "Roller HD Yuma 5%")
+    const lamina = familia === "ALUMINIO" ? laminaDeMedicion(c?.aluminio?.tipoLamina) : null
+    const tela =
+      (lamina && telas.find((t) => t.nombre === lamina)?.nombre) ||
+      (buscarTelaHD(telaMedicionHD, telas) ?? buscarTelaHD(descripcionInicial, telas))?.nombre ||
+      ""
     return {
-      // La tela de la medición; si no hay, la que diga la descripción de la fila (ej: "Roller HD Yuma 5%")
-      tela: (buscarTelaHD(telaMedicionHD, telasHD) ?? buscarTelaHD(descripcionInicial, telasHD))?.nombre ?? "",
-      estampada: false,
-      soloTela: modoCortina === "Solo tela",
+      familia,
+      tela,
+      tela2: "",
+      opciones: {
+        soloTela: modoCortina === "Solo tela" && (familia === "ENROLLABLE" || familia === "DUO"),
+        soloRiel: modoCortina === "Solo riel" && familia === "VERTICAL",
+        motorizada: c?.tipo === "Motorizada" && (familia === "ENROLLABLE" || familia === "ALUMINIO"),
+      },
       tuboElegido: null,
+      accionamiento: null,
+      extras: [],
     }
   })
   const resultadoHD = calcularCortinaHD({
+    familia: estadoHD.familia,
     ancho,
     alto,
     tela: estadoHD.tela || null,
-    estampada: estadoHD.estampada,
-    soloTela: estadoHD.soloTela,
+    tela2: estadoHD.tela2 || null,
+    opciones: estadoHD.opciones,
     tubo: estadoHD.tuboElegido,
+    accionamiento: estadoHD.accionamiento,
+    extras: estadoHD.extras,
     lista: listaHD,
     descuentos: datosHD?.descuentos ?? [],
   })
@@ -334,9 +374,18 @@ export function PresupuestoCalculadoraModal({
         ...(hdConLista
           ? {
               lista: {
+                familia: estadoHD.familia,
                 tela: estadoHD.tela,
-                estampada: estadoHD.estampada,
-                soloTela: estadoHD.soloTela,
+                tela2: estadoHD.tela2 || null,
+                opciones: Object.fromEntries(Object.entries(estadoHD.opciones).filter(([, v]) => v)) as Record<string, boolean>,
+                accionamiento: resultadoHD.accionamiento,
+                extras: estadoHD.extras.map((e) => ({
+                  id: e.id,
+                  cantidad: e.cantidad,
+                  descripcion: listaHD.find((i) => i.id === e.id)?.descripcion.slice(0, 120) ?? "",
+                })),
+                estampada: Boolean(estadoHD.opciones.estampada),
+                soloTela: Boolean(estadoHD.opciones.soloTela),
                 tuboElegido: estadoHD.tuboElegido,
                 tubo: resultadoHD.tubo,
                 usdLista: resultadoHD.usdLista,
@@ -661,24 +710,24 @@ export function PresupuestoCalculadoraModal({
             <div className="space-y-4">
               <div className="rounded-lg bg-emerald-50 p-3 border border-emerald-200 text-xs text-emerald-900">
                 Fórmula oficial HD: Precio USD × 1.21 (IVA) × 1.5 (Ganancia 50%) × Cotización ($) + Instalación ($40k).
-                {hdConLista && " El USD sale de la lista Sunset: tela × m² + accionamiento × ancho, menos los descuentos vigentes."}
+                {hdConLista && " El USD sale de la lista Sunset: tela o lámina × m² + accionamiento + motores y opcionales, menos los descuentos vigentes."}
               </div>
 
-              {telasHD.length > 0 && (
+              {hayListaHD && (
                 <div className="flex rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs font-bold">
                   <button
                     type="button"
                     onClick={() => setHdConLista(true)}
                     className={`flex-1 rounded-md px-3 py-1.5 ${hdConLista ? "bg-white text-emerald-700 shadow-xs" : "text-slate-500"}`}
                   >
-                    Enrollable con la lista HD
+                    Con la lista HD
                   </button>
                   <button
                     type="button"
                     onClick={() => setHdConLista(false)}
                     className={`flex-1 rounded-md px-3 py-1.5 ${!hdConLista ? "bg-white text-emerald-700 shadow-xs" : "text-slate-500"}`}
                   >
-                    USD a mano (otros productos)
+                    USD a mano
                   </button>
                 </div>
               )}

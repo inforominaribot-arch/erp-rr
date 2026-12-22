@@ -167,6 +167,15 @@ export const formulaDirectaSchema = z.discriminatedUnion("tipo", [
     // Calculado con la lista HD (sin esto: USD cargado a mano)
     lista: z
       .object({
+        /** Sin familia: enrollable (presupuestos guardados antes de sumar las otras familias) */
+        familia: z.string().max(20).optional(),
+        tela2: z.string().max(80).nullable().optional(),
+        opciones: z.record(z.string().max(20), z.boolean()).optional(),
+        accionamiento: z.string().max(80).nullable().optional(),
+        extras: z
+          .array(z.object({ id: z.string().max(64), descripcion: z.string().max(120), cantidad: z.number().min(0).max(999) }))
+          .max(30)
+          .optional(),
         tela: z.string().max(80),
         estampada: z.boolean(),
         soloTela: z.boolean(),

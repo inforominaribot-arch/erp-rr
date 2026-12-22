@@ -890,7 +890,11 @@ const descuentoProveedorSchema = z
     proveedorId: z.string().uuid(),
     nombre: z.string().trim().min(1, "Poné un nombre").max(80),
     porcentaje: z.number().gt(0, "El porcentaje tiene que ser mayor a 0").max(90, "Máximo 90 %"),
-    familia: z.enum(["TODAS", "ENROLLABLE"]),
+    // "TODAS" o lista separada por comas (ej: "ALUMINIO,VERTICAL")
+    familia: z
+      .string()
+      .max(200)
+      .regex(/^(TODAS|(ENROLLABLE|DUO|ALUMINIO|MADERA|CELULAR|VERTICAL|PANEL|RIEL_SCORPIO|RIEL_EXTENSIBLE|MOTORIZACION)(,(ENROLLABLE|DUO|ALUMINIO|MADERA|CELULAR|VERTICAL|PANEL|RIEL_SCORPIO|RIEL_EXTENSIBLE|MOTORIZACION))*)$/, "Cortinas inválidas"),
     tiposTela: z.array(z.enum(["BLACK_OUT", "SCREEN", "DECORATIVA", "ESPECIAL"])).max(4),
     telas: z.array(z.string().trim().min(1).max(80)).max(40),
     desde: fechaDescuentoSchema,

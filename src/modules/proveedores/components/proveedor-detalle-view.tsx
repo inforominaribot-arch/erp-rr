@@ -36,7 +36,7 @@ import type {
 } from "../types"
 import { ListaPreciosProveedor } from "./lista-precios-proveedor"
 import { DescuentosProveedor } from "./descuentos-proveedor"
-import { SECCION_TELAS_HD, type IDescuentoHD } from "@/modules/presupuestos/lib/hunter-douglas"
+import { CONFIG_FAMILIAS_HD, type IDescuentoHD } from "@/modules/presupuestos/lib/hunter-douglas"
 import { TablasMedidaProveedor } from "./tablas-medida-proveedor"
 import { PlanillaPreciosProveedor } from "./planilla-precios-proveedor"
 import { ListaArchivoProveedor } from "./lista-archivo-proveedor"
@@ -263,7 +263,13 @@ export function ProveedorDetalleView({
         <DescuentosProveedor
           proveedorId={proveedor.id}
           descuentos={descuentos}
-          telas={listaPrecios.filter((i) => i.seccion === SECCION_TELAS_HD).map((i) => i.descripcion)}
+          telas={[
+            ...new Set(
+              listaPrecios
+                .filter((i) => Object.values(CONFIG_FAMILIAS_HD).some((c) => c.telas.includes(i.seccion)))
+                .map((i) => i.descripcion)
+            ),
+          ]}
           puedeAdministrar={puedeAdministrar}
         />
       )}

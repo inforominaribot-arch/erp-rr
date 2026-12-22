@@ -10,6 +10,7 @@ import {
   descuentoVigente,
   fechaLocal,
   FAMILIAS_DESCUENTO_HD,
+  familiasDeDescuento,
   TIPOS_TELA_HD,
   ultimoDiaPresupuesto,
   type FamiliaDescuentoHD,
@@ -30,18 +31,25 @@ interface Borrador {
   id?: string
   nombre: string
   porcentaje: string
-  familia: FamiliaDescuentoHD
+  /** Vacío = todas las cortinas HD */
+  familias: FamiliaDescuentoHD[]
   tiposTela: TipoTelaHD[]
   telas: string[]
   desde: string
   hasta: string
 }
 
-const VACIO: Borrador = { nombre: "", porcentaje: "", familia: "ENROLLABLE", tiposTela: [], telas: [], desde: "", hasta: "" }
+const VACIO: Borrador = { nombre: "", porcentaje: "", familias: [], tiposTela: [], telas: [], desde: "", hasta: "" }
+type FamiliaConNombre = keyof typeof FAMILIAS_DESCUENTO_HD
 const fechaAR = (f: string) => f.split("-").reverse().join("/")
 
 function alcance(d: IDescuentoHD): string {
-  const partes = [FAMILIAS_DESCUENTO_HD[d.familia as FamiliaDescuentoHD] ?? d.familia]
+  const familias = familiasDeDescuento(d.familia)
+  const partes = [
+    familias.length === 0
+      ? "Todas las cortinas HD"
+      : familias.map((f) => FAMILIAS_DESCUENTO_HD[f as FamiliaConNombre] ?? f).join(", "),
+  ]
   if (d.tiposTela.length) partes.push(d.tiposTela.map((t) => TIPOS_TELA_HD[t as TipoTelaHD] ?? t).join(", "))
   if (d.telas.length) partes.push(`solo ${d.telas.join(", ")}`)
   return partes.join(" · ")
@@ -60,7 +68,7 @@ export function DescuentosProveedor({ proveedorId, descuentos, telas, puedeAdmin
       id: d.id,
       nombre: d.nombre,
       porcentaje: String(d.porcentaje),
-      familia: (d.familia as FamiliaDescuentoHD) ?? "TODAS",
+      familias: familiasDeDescuento(d.familia),
       tiposTela: d.tiposTela as TipoTelaHD[],
       telas: d.telas,
       desde: d.desde ?? "",
@@ -77,7 +85,7 @@ export function DescuentosProveedor({ proveedorId, descuentos, telas, puedeAdmin
         proveedorId,
         nombre: borrador.nombre,
         porcentaje: Number(borrador.porcentaje.replace(",", ".")),
-        familia: borrador.familia,
+        familia: borrador.familias.length === 0 ? "TODAS" : borrador.familias.join(","),
         tiposTela: borrador.tiposTela,
         telas: borrador.telas,
         desde: borrador.desde || null,
@@ -218,20 +226,7 @@ export function DescuentosProveedor({ proveedorId, descuentos, telas, puedeAdmin
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold"
               />
             </label>
-            <label className="text-xs font-bold text-slate-700">
-              Cortinas
-              <select
-                value={borrador.familia}
-                onChange={(e) => setBorrador({ ...borrador, familia: e.target.value as FamiliaDescuentoHD })}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold"
-              >
-                {Object.entries(FAMILIAS_DESCUENTO_HD).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </label>
+<div />
             <label className="text-xs font-bold text-slate-700">
               Desde
               <input
@@ -254,6 +249,22 @@ export function DescuentosProveedor({ proveedorId, descuentos, telas, puedeAdmin
               Sin fechas = vale siempre.
               {borrador.hasta && ` En los presupuestos se aplica hasta el ${fechaAR(ultimoDiaPresupuesto(borrador.hasta))}.`}
             </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-bold text-slate-700">Cortinas <span className="font-normal text-slate-400">(ninguna = todas las cortinas HD)</span></p>
+            <div className="mt-1 flex flex-wrap gap-3">
+              {(Object.keys(FAMILIAS_DESCUENTO_HD) as FamiliaConNombre[]).map((k) => (
+                <label key={k} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={borrador.familias.includes(k)}
+                    onChange={() => setBorrador({ ...borrador, familias: alternar(borrador.familias, k as FamiliaDescuentoHD) })}
+                  />
+                  {FAMILIAS_DESCUENTO_HD[k]}
+                </label>
+              ))}
+            </div>
           </div>
 
           <div>

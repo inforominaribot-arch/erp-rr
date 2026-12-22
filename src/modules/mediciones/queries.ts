@@ -267,8 +267,8 @@ export async function obtenerTelasParaMedicion(): Promise<ITelaMedicion[]> {
         categoria: { in: ["TELA", "BANDAS_VERTICALES"] },
         OR: [
           { proveedor: { activo: true, marcas: { has: "RS" } } },
-          // HD: solo las telas de enrollables (las estampadas se eligen en la calculadora del presupuesto)
-          { proveedor: { activo: true, marcas: { has: "HD" } }, seccion: SECCION_TELAS_HD },
+          // HD: telas de enrollables y de verticales (las estampadas se eligen en la calculadora del presupuesto)
+          { proveedor: { activo: true, marcas: { has: "HD" } }, seccion: { in: [SECCION_TELAS_HD, "Verticales – Telas"] } },
         ],
       },
       orderBy: [{ orden: "asc" }, { descripcion: "asc" }],
