@@ -27,7 +27,7 @@ export default async function MedicionesPage({
   searchParams?: Promise<{ vista?: string }>
 }) {
   const params = await searchParams
-  const vistaActual = params?.vista === "tabla" ? "tabla" : "clientes"
+  const vistaActual = params?.vista === "clientes" ? "clientes" : "tabla"
 
   const [auth, metricas, { mediciones }, clientesConMediciones] =
     await Promise.all([

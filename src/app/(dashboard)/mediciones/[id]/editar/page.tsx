@@ -17,8 +17,10 @@ export const dynamic = "force-dynamic"
 
 export default async function EditarMedicionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams?: Promise<{ ambiente?: string }>
 }) {
   const auth = await tienePermisoModuloMediciones(true)
   if (!auth.permitido) {
@@ -26,6 +28,7 @@ export default async function EditarMedicionPage({
   }
 
   const { id } = await params
+  const ambienteInicialId = (await searchParams)?.ambiente ?? null
 
   const [medicion, clientes, bloqueada, telas, celdasMosquitero, telasTradicional] = await Promise.all([
     obtenerMedicionPorId(id),
@@ -53,6 +56,7 @@ export default async function EditarMedicionPage({
         medicionExistente={medicion}
         modo="editar"
         bloquearAltasBajas={bloqueada}
+        ambienteInicialId={ambienteInicialId}
       />
       </TelasListaProvider>
     </div>

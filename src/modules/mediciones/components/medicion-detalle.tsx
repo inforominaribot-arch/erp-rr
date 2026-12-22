@@ -566,9 +566,20 @@ export function MedicionDetalle({
                     {ambiente.nombre}
                   </h3>
                 </div>
-                <span className="text-xs font-semibold text-slate-500">
-                  {ambiente.items.length} abertura{ambiente.items.length !== 1 ? "s" : ""}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-semibold text-slate-500">
+                    {ambiente.items.length} abertura{ambiente.items.length !== 1 ? "s" : ""}
+                  </span>
+                  {puedeEditar && (
+                    <Link
+                      href={`/mediciones/${medicion.id}/editar?ambiente=${ambiente.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                      Editar ambiente
+                    </Link>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

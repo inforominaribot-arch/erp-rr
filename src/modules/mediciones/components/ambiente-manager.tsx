@@ -32,15 +32,20 @@ interface AmbienteManagerProps {
   onAmbientesChange: (ambientes: any[]) => void
   /** Presupuesto aceptado: solo se pueden modificar cortinas existentes (no agregar ni quitar) */
   bloquearAltasBajas?: boolean
+  /** Ambiente que se abre al entrar (ej: "Editar" de un ambiente en el detalle de la medición) */
+  ambienteInicialIdx?: number
 }
 
 export function AmbienteManager({
   ambientes,
   onAmbientesChange,
   bloquearAltasBajas = false,
+  ambienteInicialIdx = 0,
 }: AmbienteManagerProps) {
   // Ambiente actualmente seleccionado para visualización/edición
-  const [ambienteActivoIdx, setAmbienteActivoIdx] = useState<number>(0)
+  const [ambienteActivoIdx, setAmbienteActivoIdx] = useState<number>(
+    ambienteInicialIdx >= 0 && ambienteInicialIdx < ambientes.length ? ambienteInicialIdx : 0
+  )
   const [nuevoNombreAmbiente, setNuevoNombreAmbiente] = useState<string>("")
   // Renombrar ambiente (se puede siempre, aunque la medición esté bloqueada)
   const [renombrando, setRenombrando] = useState<{ idx: number; nombre: string } | null>(null)

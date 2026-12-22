@@ -27,6 +27,8 @@ interface MedicionFormProps {
   modo?: "crear" | "editar"
   /** Presupuesto aceptado: no se pueden agregar ni quitar cortinas */
   bloquearAltasBajas?: boolean
+  /** Ambiente que se abre al entrar a editar */
+  ambienteInicialId?: string | null
 }
 
 export function MedicionForm({
@@ -34,6 +36,7 @@ export function MedicionForm({
   clientesIniciales = [],
   modo = "crear",
   bloquearAltasBajas = false,
+  ambienteInicialId = null,
 }: MedicionFormProps) {
   const router = useRouter()
   const { isOnline } = useNetworkStatus()
@@ -235,6 +238,7 @@ export function MedicionForm({
       <AmbienteManager
         ambientes={ambientes}
         bloquearAltasBajas={bloquearAltasBajas}
+        ambienteInicialIdx={ambienteInicialId ? ambientes.findIndex((a) => a.id === ambienteInicialId) : 0}
         onAmbientesChange={(nuevos) => {
           setAmbientes(nuevos)
           setErrorGlobal(null)
