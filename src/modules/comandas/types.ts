@@ -1,6 +1,7 @@
 // Módulo: Comandas & Producción
 // Tipos de TypeScript específicos del módulo
 
+import type { IArchivoMedicion } from "@/modules/mediciones/lib/archivos-tipos"
 import type { EstadoComanda, TipoItemComanda, EstadoCliente, EstadoPresupuesto } from "@/types"
 import type { ICaracteristicasItem, IAvisoMedidaModificada } from "@/modules/mediciones/types"
 
@@ -24,6 +25,12 @@ export interface IItemComanda {
   avisoMedida: IAvisoMedidaModificada | null
   /** Pedidos a proveedor por capa (solo ítems PEDIR_PROVEEDOR) */
   pedidos: IPedidoProveedor[]
+  /** Abertura medida de la que sale (para los archivos de la medición) */
+  itemMedicionId?: string | null
+  /** Metros de tela por capa con los que se calculó el precio en el presupuesto (solo tradicionales) */
+  metrosTela?: { capa: "Gasa" | "Blackout" | "Tela"; metros: number }[]
+  /** Videos, fotos y audios de la abertura medida */
+  archivos?: IArchivoMedicion[]
   creadoEn: Date
 }
 

@@ -107,6 +107,7 @@ export async function POST(req: Request) {
                     orden: amb.orden,
                     items: amb.items.map((it) => ({
                       id: it.id,
+                      idLocalTablet: it.idLocal || null,
                       descripcion: it.descripcion,
                       ancho: it.ancho,
                       alto: it.alto,
@@ -213,6 +214,7 @@ export async function POST(req: Request) {
                       cantidad: item.cantidad || 1,
                       caracteristicas: (item.caracteristicas ?? {}) as any,
                       observaciones: item.observaciones?.trim() || null,
+                      idLocalTablet: item.idLocal || null,
                     })),
                   },
                 })),

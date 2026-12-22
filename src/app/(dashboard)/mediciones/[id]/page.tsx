@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import { obtenerMedicionPorId } from "@/modules/mediciones/queries"
 import { MedicionDetalle } from "@/modules/mediciones/components/medicion-detalle"
 import { tienePermisoModuloMediciones } from "@/lib/auth"
+import { archivosDeItems } from "@/modules/mediciones/lib/archivos-servidor"
 
 export const dynamic = "force-dynamic"
 
@@ -21,6 +22,8 @@ export default async function MedicionDetallePage({
     notFound()
   }
 
+  const archivos = await archivosDeItems(medicion.ambientes.flatMap((a) => a.items.map((it) => it.id)))
+
   const puedeEditar = auth.permitido
   const rolUsuario = auth.rol || "ADMIN_GENERAL"
 
@@ -30,6 +33,7 @@ export default async function MedicionDetallePage({
         medicion={medicion}
         rolUsuario={rolUsuario}
         puedeEditar={puedeEditar}
+        archivosPorItem={Object.fromEntries(archivos)}
       />
     </div>
   )

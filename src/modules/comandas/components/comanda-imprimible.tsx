@@ -8,10 +8,27 @@ import {
   calcularCantidadSoportes,
   determinarVarianteSoporte,
 } from "@/modules/mediciones/types"
-import { textoRielesBarrales } from "@/modules/presupuestos/lib/explosion-materiales"
+import { barralesDeCortina, textoRielesBarrales } from "@/modules/presupuestos/lib/explosion-materiales"
 import { fmtMedida } from "@/lib/utils"
 import { esPergola, etiquetaLugarFijacion } from "@/modules/mediciones/lib/toldos"
 import { contarCortinas, detalleCapasComanda, textoDetalleCapa, llevaGanchos } from "../lib/detalle-capas"
+import { GaleriaArchivos } from "@/modules/mediciones/components/galeria-archivos"
+
+/** Videos, fotos y audios de la medición de la abertura: se ven en pantalla (ERP y app), no se imprimen */
+function ArchivosEnPantalla({ item }: { item: IItemComanda }) {
+  const archivos = item.archivos ?? []
+  if (archivos.length === 0) return null
+  return (
+    <div className="no-print print:hidden mt-2 border-t border-slate-300 pt-2 space-y-1">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+        Videos, fotos y audios de la medición ({archivos.length})
+      </p>
+      <GaleriaArchivos
+        archivos={archivos.map((a) => ({ clave: a.id, nombre: a.nombre, tipo: a.tipo, url: a.url, tamano: a.tamano }))}
+      />
+    </div>
+  )
+}
 
 interface ComandaImprimibleProps {
   comanda: IComandaDetalle
@@ -253,17 +270,24 @@ export function ComandaImprimible({
                       const anchosTramos = c?.bo?.anchosTramos || []
 
                       const anchoEfectivo = tieneGaza ? anchoGaza : tieneBO ? anchoBO : it.ancho
-                      // Las argollas van solo en barral (en riel van ganchos)
-                      // Sin sistema (el cliente ya tiene el barral): solo lo que se cobró en el presupuesto
+                      // Las argollas van solo en barral (en riel van ganchos): cada barral (Gasa y B.O.) lleva las
+                      // suyas y 2 terminales. Sin sistema (el cliente ya tiene el barral): solo lo que se cobró.
                       const cobradosSinSistema = c?.accesoriosSinSistema
-                      const argollas =
-                        !esProveedor &&
-                        tieneGaza &&
-                        tipo === "Tradicional" &&
-                        c?.sistema === "Barral" &&
-                        (!c?.sinSistemaGaza || Boolean(cobradosSinSistema?.argollas))
-                          ? calcularArgollasGaza(anchoGaza)
-                          : 0
+                      const barrales = esProveedor ? [] : barralesDeCortina(c, Number(it.ancho))
+                      const argollasDe = (capa: "GAZA" | "BO") =>
+                        barrales
+                          .filter((b) => b.capa === capa && (!b.sinSistema || Boolean(cobradosSinSistema?.argollas)))
+                          .reduce((s, b) => s + calcularArgollasGaza(b.ancho), 0)
+                      const argollas = argollasDe("GAZA")
+                      const argollasBO = argollasDe("BO")
+                      const barralBO = barrales.some((b) => b.capa === "BO")
+                      const terminales =
+                        2 * barrales.filter((b) => !b.sinSistema || Boolean(cobradosSinSistema?.terminales)).length
+                      const metrosDe = (capa: "Gasa" | "Blackout" | "Tela") =>
+                        it.metrosTela?.find((m) => m.capa === capa)?.metros ?? 0
+                      const metrosTelaInvertido = metrosDe("Tela")
+                      const metrosGasa = metrosDe("Gasa") || (!tieneBO ? metrosTelaInvertido : 0)
+                      const metrosBO = metrosDe("Blackout") || (!tieneGaza ? metrosTelaInvertido : 0)
                       const todoSinSistema =
                         Boolean(c?.sinSistemaGaza || c?.sinSistemaBO) &&
                         (!tieneGaza || Boolean(c?.sinSistemaGaza)) &&
@@ -400,6 +424,11 @@ export function ComandaImprimible({
                                       <strong>GASA:</strong> {fmtMedida(anchoGaza)}m × {fmtMedida(altoGaza)}m
                                       {c?.gaza?.nombreTela ? ` • ${c.gaza.nombreTela}` : ""}
                                     </div>
+                                    {metrosGasa > 0 && (
+                                      <div className="text-[11px] font-black text-slate-950">
+                                        Tela necesaria: {fmtMedida(metrosGasa)} m
+                                      </div>
+                                    )}
                                     <div className="text-[10px] text-slate-900 mt-0.5">
                                       Paños ({panosGaza}):{" "}
                                       {anchosPanos.length > 0
@@ -407,6 +436,11 @@ export function ComandaImprimible({
                                         : `${fmtMedida(anchoGaza / panosGaza)}m c/u`}
                                       {argollas > 0 && ` • ${argollas} argollas`}
                                     </div>
+                                    {!barralBO && terminales > 0 && (
+                                      <div className="text-[10px] text-slate-900 mt-0.5">
+                                        Terminales: <strong>{terminales}</strong>
+                                      </div>
+                                    )}
                                   </div>
                                 )}
 
@@ -417,12 +451,24 @@ export function ComandaImprimible({
                                       <strong>BLACK OUT:</strong> {fmtMedida(anchoBO)}m × {fmtMedida(altoBO)}m
                                       {c?.bo?.nombreTela ? ` • ${c.bo.nombreTela}` : ""}
                                     </div>
+                                    {metrosBO > 0 && (
+                                      <div className="text-[11px] font-black text-slate-950">
+                                        Tela necesaria: {fmtMedida(metrosBO)} m
+                                      </div>
+                                    )}
                                     <div className="text-[10px] text-slate-900 mt-0.5">
                                       Tramos ({tramosBO}):{" "}
                                       {anchosTramos.length > 0
                                         ? anchosTramos.map((t, tIdx) => `T${tIdx + 1}: ${fmtMedida(t)}m`).join(" + ")
                                         : `${fmtMedida(anchoBO / tramosBO)}m c/u`}
+                                      {argollasBO > 0 && ` • ${argollasBO} argollas`}
                                     </div>
+                                    {barralBO && terminales > 0 && (
+                                      <div className="text-[10px] text-slate-900 mt-0.5">
+                                        Terminales: <strong>{terminales}</strong>
+                                        {barrales.length > 1 ? ` (2 por barral)` : ""}
+                                      </div>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -446,6 +492,7 @@ export function ComandaImprimible({
                               </div>
                             </div>
                           </div>
+                          <ArchivosEnPantalla item={it} />
                         </div>
                       )
                     })}
@@ -465,10 +512,7 @@ export function ComandaImprimible({
               </h2>
             </div>
             {itemsOtros.map((it, idx) => (
-              <div
-                key={it.id}
-                className="comanda-tarjeta break-inside-avoid border-2 border-slate-900 rounded-xl p-3.5 bg-white"
-              >
+              <div key={it.id} className="comanda-tarjeta break-inside-avoid py-2 bg-white">
                 {it.ambiente && it.ambiente !== "General" && (
                   <p className="text-[10px] font-black uppercase tracking-wider text-slate-700">{it.ambiente}</p>
                 )}
@@ -479,34 +523,18 @@ export function ComandaImprimible({
                   <span className="shrink-0 text-[11px] font-black text-slate-900">Cant: {it.cantidad}</span>
                 </div>
                 {it.observaciones && <p className="mt-1 text-xs text-slate-900">{it.observaciones}</p>}
-                <div className="mt-2.5 rounded-lg border-2 border-dashed border-slate-500" style={{ height: "7cm" }}>
-                  <span className="block px-2 pt-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                {/* Espacio en blanco para dibujar a mano (sin recuadro), de 12 cm como mínimo */}
+                <div className="mt-1.5" style={{ minHeight: "12cm" }}>
+                  <span className="block pt-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
                     Dibujo
                   </span>
                 </div>
+                <ArchivosEnPantalla item={it} />
               </div>
             ))}
           </div>
         )}
 
-        {/* Firmas y Recepción de Taller al Pie */}
-        <div className="mt-8 pt-4 border-t border-slate-500 grid grid-cols-3 gap-4 text-center text-[10px] text-slate-900">
-          <div>
-            <div className="h-10 border-b border-dashed border-slate-500 mb-1" />
-            <p className="font-bold text-slate-900">Jefa de Taller / Corte</p>
-            <p>Confección realizada</p>
-          </div>
-          <div>
-            <div className="h-10 border-b border-dashed border-slate-500 mb-1" />
-            <p className="font-bold text-slate-900">Control de Calidad</p>
-            <p>Medidas & Terminaciones OK</p>
-          </div>
-          <div>
-            <div className="h-10 border-b border-dashed border-slate-500 mb-1" />
-            <p className="font-bold text-slate-900">Recepción para Colocación</p>
-            <p>Pase a Instalación</p>
-          </div>
-        </div>
       </div>
     </div>
   )

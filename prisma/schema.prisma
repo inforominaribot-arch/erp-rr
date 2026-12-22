@@ -188,6 +188,8 @@ model ItemMedicion {
   // Características específicas de cada ítem (JSON flexible por tipo)
   caracteristicas Json?
   observaciones   String?
+  // Código de la cortina en la tablet (para asociarle los archivos que se suben desde ahí)
+  idLocalTablet   String?  @map("id_local_tablet")
   creadoEn        DateTime @default(now()) @map("creado_en")
 
   // Relaciones
@@ -195,8 +197,32 @@ model ItemMedicion {
   producto         Producto?         @relation(fields: [productoId], references: [id])
   itemsPresupuesto ItemPresupuesto[]
   itemsComanda     ItemComanda[]
+  archivos         ArchivoMedicion[]
 
   @@map("items_medicion")
+}
+
+// Video, foto o audio de una abertura medida (ej: video de los lentes). El archivo está en
+// Supabase Storage (bucket "mediciones", privado); acá queda la ruta.
+model ArchivoMedicion {
+  id             String   @id @default(uuid())
+  itemMedicionId String   @map("item_medicion_id")
+  ruta           String   @unique
+  nombre         String
+  tipo           String // "VIDEO" | "FOTO" | "AUDIO" | "OTRO"
+  mime           String?
+  tamano         Int      @default(0)
+  // Desde dónde se subió: "WEB" | "TABLET"
+  origen         String   @default("WEB")
+  // Código del archivo en la tablet: si se reintenta la subida, no se duplica
+  idLocalTablet  String?  @unique @map("id_local_tablet")
+  usuarioId      String?  @map("usuario_id")
+  creadoEn       DateTime @default(now()) @map("creado_en")
+
+  itemMedicion ItemMedicion @relation(fields: [itemMedicionId], references: [id], onDelete: Cascade)
+
+  @@index([itemMedicionId])
+  @@map("archivos_medicion")
 }
 
 // ─── PRESUPUESTOS ────────────────────────────────────────────────────────────

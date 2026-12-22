@@ -48,6 +48,7 @@ import {
 import { formatearPrecio } from "@/lib/utils"
 import { esPergola, etiquetaLugarFijacion } from "@/modules/mediciones/lib/toldos"
 import { ESTADOS_COMANDA } from "../schemas"
+import { ArchivosAbertura } from "@/modules/mediciones/components/archivos-abertura"
 
 interface ComandaDetalleProps {
   comanda: IComandaDetalle
@@ -740,6 +741,18 @@ export function ComandaDetalle({
                                 <p className="text-xs text-indigo-700 bg-indigo-50/60 rounded-lg p-2 mt-1">
                                   <strong>Nota Taller:</strong> {it.observaciones}
                                 </p>
+                              )}
+
+                              {/* Videos, fotos y audios de la medición de esta abertura */}
+                              {it.itemMedicionId && (it.archivos?.length ?? 0) > 0 && (
+                                <div className="mt-2 rounded-lg border border-slate-200 p-2">
+                                  <ArchivosAbertura
+                                    itemMedicionId={it.itemMedicionId}
+                                    archivos={it.archivos ?? []}
+                                    puedeEditar={false}
+                                    compacto
+                                  />
+                                </div>
                               )}
 
                               {/* Pedidos a proveedor por capa (Administración y Taller) */}

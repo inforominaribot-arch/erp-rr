@@ -18,6 +18,7 @@ import {
   obtenerArquitectosLocales,
   esIdArquitectoDelErp,
 } from "./storage-service"
+import { subirArchivosPendientes } from "./archivos-service"
 import { firmaArquitecto, firmaCliente } from "@/modules/mediciones/lib/firma-cliente"
 import type { IMedicionOffline } from "@/modules/mediciones/types"
 import type { IClienteCache } from "@/modules/mediciones/lib/offline-storage"
@@ -184,6 +185,18 @@ export async function sincronizarTodo(): Promise<ResultadoSync> {
       }
     }
 
+    // ── 1b. Videos, fotos y audios de las aberturas (después de la medición: la cortina tiene que existir) ──
+    let archivosSubidos = 0
+    try {
+      const resArch = await subirArchivosPendientes()
+      archivosSubidos = resArch.subidos
+      if (resArch.errores.length > 0) {
+        clientesConError.push(`No se pudieron subir ${resArch.errores.length} archivo(s): ${resArch.errores.join(" | ")}`)
+      }
+    } catch (err) {
+      console.warn("No se pudieron subir los archivos:", err)
+    }
+
     // ── 1a. Subir clientes editados en la tablet (gana la tablet) ──
     const clientesPendientes = await obtenerClientesPendientesSync()
     if (clientesPendientes.length > 0) {
@@ -303,6 +316,7 @@ export async function sincronizarTodo(): Promise<ResultadoSync> {
 
     const partes = [
       `Subidas: ${medicionesSincronizadas}`,
+      ...(archivosSubidos > 0 ? [`Archivos: ${archivosSubidos}`] : []),
       ...(clientesSubidos > 0 ? [`Clientes editados: ${clientesSubidos}`] : []),
       `Bajadas del ERP: ${medicionesDescargadas}`,
       `Clientes: ${clientesDescargados}`,

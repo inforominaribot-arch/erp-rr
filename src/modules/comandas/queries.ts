@@ -20,6 +20,9 @@ import type {
 import type { ICaracteristicasItem } from "@/modules/mediciones/types"
 import { serializarAvisoMedida } from "@/modules/mediciones/types"
 import { unirFilasPorAbertura } from "@/modules/presupuestos/lib/filas-por-abertura"
+import { leerCalculoPrecio } from "@/modules/presupuestos/lib/lista-precios-rs"
+import { capasConTela, metrosDeTela } from "@/modules/presupuestos/lib/tradicional"
+import { archivosDeItems } from "@/modules/mediciones/lib/archivos-servidor"
 
 // ─── Helpers de Serialización ────────────────────────────────────────────────
 
@@ -85,8 +88,43 @@ function serializarItemComanda(
     completado: item.completado,
     avisoMedida: serializarAvisoMedida(item.medidaAnterior, item.medidaModificadaEn),
     pedidos: serializarPedidos(item.pedidos, item.caracteristicas),
+    itemMedicionId: item.itemMedicionId,
     creadoEn: item.creadoEn,
   }
+}
+
+/**
+ * Metros de tela de cada abertura, por capa, tal como los usó la calculadora del presupuesto
+ * (una cortina: no se multiplica por la cantidad). Las filas de una misma capa (paños) se suman.
+ */
+function metrosTelaPorAbertura(
+  filas: Array<{
+    itemMedicionId: string | null
+    ancho: unknown
+    alto: unknown
+    aceptado: boolean
+    esOpcionPrincipal: boolean
+    calculoPrecio: unknown
+  }>
+): Map<string, NonNullable<IItemComanda["metrosTela"]>> {
+  const res = new Map<string, NonNullable<IItemComanda["metrosTela"]>>()
+  // Lo aceptado; si no hay nada marcado (presupuestos viejos), las opciones principales
+  const elegidas = filas.some((f) => f.aceptado) ? filas.filter((f) => f.aceptado) : filas.filter((f) => f.esOpcionPrincipal)
+  for (const f of elegidas) {
+    if (!f.itemMedicionId) continue
+    const calc = leerCalculoPrecio(f.calculoPrecio)
+    if (calc?.metodo !== "TRADICIONAL" || !calc.tradicional) continue
+    const lista = res.get(f.itemMedicionId) ?? []
+    for (const { capa, tela } of capasConTela(calc.tradicional)) {
+      const metros = metrosDeTela(calc.tradicional, tela, Number(f.ancho), Number(f.alto))
+      if (!(metros > 0)) continue
+      const actual = lista.find((x) => x.capa === capa)
+      if (actual) actual.metros = Math.round((actual.metros + metros) * 100) / 100
+      else lista.push({ capa, metros })
+    }
+    res.set(f.itemMedicionId, lista)
+  }
+  return res
 }
 
 // ─── 1. Obtener Comandas (Listado con Filtros) ───────────────────────────────
@@ -242,6 +280,16 @@ export async function obtenerComandaPorId(
         presupuesto: {
           include: {
             cliente: true,
+            items: {
+              select: {
+                itemMedicionId: true,
+                ancho: true,
+                alto: true,
+                aceptado: true,
+                esOpcionPrincipal: true,
+                calculoPrecio: true,
+              },
+            },
           },
         },
         items: {
@@ -260,6 +308,9 @@ export async function obtenerComandaPorId(
     })
 
     if (!c) return null
+
+    const metrosPorAbertura = metrosTelaPorAbertura(c.presupuesto.items)
+    const archivos = await archivosDeItems(c.items.map((it) => it.itemMedicionId))
 
     return {
       id: c.id,
@@ -287,7 +338,11 @@ export async function obtenerComandaPorId(
           estado: c.presupuesto.cliente.estado,
         },
       },
-      items: c.items.map(serializarItemComanda),
+      items: c.items.map((it) => ({
+        ...serializarItemComanda(it),
+        metrosTela: (it.itemMedicionId && metrosPorAbertura.get(it.itemMedicionId)) || [],
+        archivos: (it.itemMedicionId && archivos.get(it.itemMedicionId)) || [],
+      })),
       ordenesPedido: c.ordenesPedido.map((o) => ({
         id: o.id,
         marca: o.marca,

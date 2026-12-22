@@ -6,6 +6,8 @@ import { CortinaDibujoDidactico } from "./cortina-dibujo-didactico"
 import { MedicionSyncBadge } from "./medicion-sync-badge"
 import { formatearFecha, fmtMedida } from "@/lib/utils"
 import { textoMarcaCortina } from "../lib/marcas"
+import type { IArchivoMedicion } from "../lib/archivos-tipos"
+import { ArchivosAbertura } from "./archivos-abertura"
 import type { IMedicion, IItemMedicion } from "../types"
 import {
   calcularArgollasGaza,
@@ -33,12 +35,15 @@ interface MedicionDetalleProps {
   medicion: IMedicion
   rolUsuario?: string
   puedeEditar?: boolean
+  /** Videos, fotos y audios de cada abertura (por id de la abertura) */
+  archivosPorItem?: Record<string, IArchivoMedicion[]>
 }
 
 export function MedicionDetalle({
   medicion,
   rolUsuario = "ADMIN_GENERAL",
   puedeEditar = true,
+  archivosPorItem = {},
 }: MedicionDetalleProps) {
   const esTallerOColocacion = rolUsuario === "TALLER" || rolUsuario === "INSTALACION"
   // Por defecto, si el rol es Taller o Instalación, arranca en la Ficha de Taller/Colocación
@@ -602,6 +607,14 @@ export function MedicionDetalle({
                       <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
                         <strong>Observación técnica:</strong> {item.observaciones}
                       </div>
+                    )}
+
+                    {item.id && (
+                      <ArchivosAbertura
+                        itemMedicionId={item.id}
+                        archivos={archivosPorItem[item.id] ?? []}
+                        puedeEditar={puedeEditar}
+                      />
                     )}
                   </div>
                 ))}

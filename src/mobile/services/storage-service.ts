@@ -4,9 +4,11 @@ import type { ICeldaMosquitero } from "@/modules/mediciones/lib/mosquiteros"
 import type { IClienteCache } from "@/modules/mediciones/lib/offline-storage"
 
 const DB_NAME = "erp_rr_mediciones_mobile"
-const DB_VERSION = 1
+const DB_VERSION = 2
 const STORE_MEDICIONES = "mediciones"
 const STORE_CLIENTES = "clientes"
+/** Videos, fotos y audios de las aberturas, guardados hasta que se suben al ERP */
+const STORE_ARCHIVOS = "archivos"
 
 export interface MobileConfig {
   erpUrl: string
@@ -47,6 +49,11 @@ function abrirDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORE_CLIENTES)) {
         const storeCli = db.createObjectStore(STORE_CLIENTES, { keyPath: "id" })
         storeCli.createIndex("nombre", "nombre", { unique: false })
+      }
+
+      if (!db.objectStoreNames.contains(STORE_ARCHIVOS)) {
+        const storeArch = db.createObjectStore(STORE_ARCHIVOS, { keyPath: "id" })
+        storeArch.createIndex("medicionIdLocal", "medicionIdLocal", { unique: false })
       }
     }
 
@@ -220,6 +227,55 @@ export async function incorporarMedicionesDelServidor(
     cambios++
   }
   return cambios
+}
+
+// ─── Archivos de las aberturas (pendientes de subir) ─────────────────────────
+
+export interface IArchivoLocal {
+  id: string
+  medicionIdLocal: string
+  /** Id del ERP de la cortina (si ya existía) y su código en la tablet */
+  itemId: string | null
+  itemIdLocal: string
+  nombre: string
+  mime: string
+  tamano: number
+  blob: Blob
+  creadoEn: string
+  /** Motivo del último intento fallido */
+  error?: string | null
+}
+
+function pedirIDB<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export async function guardarArchivoLocal(archivo: IArchivoLocal): Promise<void> {
+  const db = await abrirDB()
+  await pedirIDB(db.transaction(STORE_ARCHIVOS, "readwrite").objectStore(STORE_ARCHIVOS).put(archivo))
+}
+
+/** Archivos pendientes de subir (de una medición, o todos). */
+export async function obtenerArchivosLocales(medicionIdLocal?: string): Promise<IArchivoLocal[]> {
+  try {
+    const db = await abrirDB()
+    const store = db.transaction(STORE_ARCHIVOS, "readonly").objectStore(STORE_ARCHIVOS)
+    const lista = (await pedirIDB(
+      medicionIdLocal ? store.index("medicionIdLocal").getAll(medicionIdLocal) : store.getAll()
+    )) as IArchivoLocal[]
+    return lista.sort((a, b) => a.creadoEn.localeCompare(b.creadoEn))
+  } catch (err) {
+    console.error("Error al leer los archivos de la tablet:", err)
+    return []
+  }
+}
+
+export async function eliminarArchivoLocal(id: string): Promise<void> {
+  const db = await abrirDB()
+  await pedirIDB(db.transaction(STORE_ARCHIVOS, "readwrite").objectStore(STORE_ARCHIVOS).delete(id))
 }
 
 // ─── Clientes Cacheados ──────────────────────────────────────────────────────

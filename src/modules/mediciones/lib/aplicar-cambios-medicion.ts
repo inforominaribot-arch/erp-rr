@@ -13,6 +13,8 @@ type Tx = Prisma.TransactionClient
 
 export interface ItemCambioInput {
   id?: string | null
+  /** Código de la cortina en la tablet (para asociarle los archivos que se suben desde ahí) */
+  idLocalTablet?: string | null
   descripcion: string
   ancho: number
   alto: number
@@ -242,9 +244,11 @@ export async function aplicarCambiosMedicion(
         caracteristicas: (item.caracteristicas ?? {}) as Prisma.InputJsonValue,
         observaciones: item.observaciones?.trim() || null,
       }
+      // El código de la tablet se guarda una sola vez (el primero es el que usan sus archivos pendientes)
+      const codigoTablet = item.idLocalTablet ? { idLocalTablet: item.idLocalTablet } : {}
 
       if (!existente) {
-        await tx.itemMedicion.create({ data: datos })
+        await tx.itemMedicion.create({ data: { ...datos, ...codigoTablet } })
         resultado.itemsCreados++
         continue
       }
@@ -255,7 +259,10 @@ export async function aplicarCambiosMedicion(
         firmaMedidas(item.ancho, item.alto, item.caracteristicas)
       const anterior = { ancho: r3(existente.ancho), alto: r3(existente.alto) }
 
-      await tx.itemMedicion.update({ where: { id: existente.id }, data: datos })
+      await tx.itemMedicion.update({
+        where: { id: existente.id },
+        data: { ...datos, ...(existente.idLocalTablet ? {} : codigoTablet) },
+      })
       resultado.itemsActualizados++
 
       // Presupuestos vinculados (incluye todas sus alternativas): se actualizan medidas,

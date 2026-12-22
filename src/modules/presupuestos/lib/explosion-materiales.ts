@@ -93,6 +93,23 @@ function capasConSoporte(c: ICaracteristicasItem, incluirSinSistema = false): Ca
 }
 
 /**
+ * Barrales de la cortina, uno por capa tradicional (Gasa y B.O. llevan cada uno el suyo),
+ * con su ancho y si es "sin sistema" (el cliente ya lo tiene). [] si no va en barral.
+ */
+export function barralesDeCortina(
+  c: ICaracteristicasItem | null | undefined,
+  anchoFila: number
+): { capa: CapaCortina; ancho: number; sinSistema: boolean }[] {
+  if (!c?.tipo || c.sistema !== "Barral") return []
+  return (["GAZA", "BO"] as CapaCortina[])
+    .filter((capa) => tipoDeCapa(c, capa) === "Tradicional")
+    .map((capa) => {
+      const config = capa === "GAZA" ? c.gaza : c.bo
+      return { capa, ancho: Number(config?.ancho) || anchoFila, sinSistema: sinSistemaCapa(c, capa) }
+    })
+}
+
+/**
  * Texto de rieles o barrales de la comanda, contando cada capa por separado:
  * "Riel: 2 de 2.60m (Gasa y Black Out)", "Riel: 2 tramos de 2.60m", "Barral: 1 de 3.00m (sin corte)".
  * Null si la cortina no lleva riel ni barral.

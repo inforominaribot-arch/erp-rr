@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react"
 import { ClienteSelectorMobile } from "./ClienteSelectorMobile"
+import { ArchivosMedicionMobile } from "./ArchivosMedicionMobile"
 import { AmbienteManager } from "@/modules/mediciones/components/ambiente-manager"
 import {
   guardarMedicionLocal,
@@ -226,6 +227,13 @@ export function MedicionFormMobile({
           />
         </TelasListaProvider>
       </div>
+
+      {/* Videos, fotos y audios de cada abertura (se suben al sincronizar) */}
+      <ArchivosMedicionMobile
+        medicionIdLocal={idLocalRef.current}
+        medicionIdServidor={medicionExistente?.idServidor ?? null}
+        ambientes={ambientes}
+      />
 
       {/* Paso 3: Observaciones Generales */}
       <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-2">
